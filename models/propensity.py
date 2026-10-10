@@ -327,7 +327,7 @@ def run_product(product: str, data_dir: Path, features_csv: Path) -> dict:
         "propensity": np.round(calibrator.predict(raw_all), 6),
         "propensity_uncalibrated": np.round(raw_all, 6),
         "confidence": 0.8, "agreement": np.nan, "completeness": np.nan,   # placeholders until confidence.py
-        "reason_codes": "", "data_quality_codes": "", "evidence_json": "[]",
+        "reason_codes": "[]", "data_quality_codes": "[]", "evidence_json": "[]",   # JSON lists
         "model_version": version,
     })
 
@@ -356,8 +356,7 @@ def run_product(product: str, data_dir: Path, features_csv: Path) -> dict:
 # =============================================================================
 def write_scores(new: pd.DataFrame, products: list[str]):
     if SCORES_CSV.exists():
-        old = pd.read_csv(SCORES_CSV, keep_default_na=False, na_values=[""], dtype={"reason_codes": str,
-                                                                                     "data_quality_codes": str})
+        old = pd.read_csv(SCORES_CSV)
         old = old[~old["product_id"].isin(products)]
         new = pd.concat([old, new], ignore_index=True)
     new = new.sort_values(["customer_id", "product_id"]).reset_index(drop=True)
@@ -435,6 +434,23 @@ def write_report(results: dict[str, dict], args):
         "categoriser errors would flow into the spend features; see `txn_classifier.md` for the honest "
         "generalisation numbers.", "",
     ]
+    lines += [
+        "## Output: `artifacts/propensity_scores.csv`", "",
+        "One row per customer x product, for **all** customers and splits (the rules gate decides what can be shown).",
+        "",
+        "| column | meaning |", "|---|---|",
+        "| customer_id, product_id, split | identifiers; split from `splits.csv` |",
+        "| propensity | calibrated probability of take-up in the outcome window (0-1) |",
+        "| propensity_uncalibrated | raw LightGBM probability (for audit) |",
+        "| confidence, agreement, completeness | confidence in [0, 1] and its two components (see `confidence.md`) |",
+        "| reason_codes | JSON list of codes from `contracts/reason_codes.py`, e.g. `[\"HIGH_FUEL_SPEND\"]`; "
+        "empty = `[]` |",
+        "| data_quality_codes | JSON list of data-quality codes; empty = `[]` |",
+        "| evidence_json | JSON list of `contracts.schema.Evidence` objects; empty = `[]` |",
+        "| model_version | e.g. `gp01-lgbm-v1` |", "",
+        "All three list columns are JSON (never blank), so a plain `pd.read_csv` gives no NaN; parse each with "
+        "`json.loads`.", "",
+    ]
     lines += ["## Limitations", "",
               "- Synthetic data: labels come from a documented logistic formula on visible behaviour plus hidden traits "
               "and noise, so the achievable AUC is capped well below 1 and real-world performance will differ.",
@@ -477,4 +493,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    # Import under the real module name so pickled classes (Calibrator, RuleScore) load from any module.
+    from models.propensity import main as _main
+    _main()

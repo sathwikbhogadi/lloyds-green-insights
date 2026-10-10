@@ -125,7 +125,7 @@
       "flag_missing_demographics": 0.0,
       "flag_conflict_ev_fuel": 0.0
     },
-    "seconds": 57.4
+    "seconds": 15.2
   },
   "GP02": {
     "product": "GP02",
@@ -252,7 +252,7 @@
       "flag_missing_energy": 0.0,
       "flag_missing_demographics": 0.0
     },
-    "seconds": 33.1
+    "seconds": 13.4
   },
   "GP03": {
     "product": "GP03",
@@ -376,7 +376,7 @@
       "flag_missing_energy": 0.0003,
       "flag_missing_demographics": 0.0
     },
-    "seconds": 13.8
+    "seconds": 13.5
   },
   "GP04": {
     "product": "GP04",
@@ -500,6 +500,6 @@
       "flag_missing_demographics": 0.0,
       "flag_conflict_ev_fuel": 0.0
     },
-    "seconds": 13.2
+    "seconds": 12.7
   }
 }

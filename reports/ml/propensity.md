@@ -94,6 +94,23 @@ Top features by LightGBM gain share: digital_txn_mean 64%, digital_usage_ord 17%
 
 Spend features are built from the categoriser's **predicted** categories (`artifacts/txn_categories_pred.csv`), as in production. Rebuilding the features from the ground-truth labels instead gives an identical feature table and identical validation ROC-AUCs for every model and product, because the categoriser is 100% accurate on the generator's (closed) merchant list. On real data categoriser errors would flow into the spend features; see `txn_classifier.md` for the honest generalisation numbers.
 
+## Output: `artifacts/propensity_scores.csv`
+
+One row per customer x product, for **all** customers and splits (the rules gate decides what can be shown).
+
+| column | meaning |
+|---|---|
+| customer_id, product_id, split | identifiers; split from `splits.csv` |
+| propensity | calibrated probability of take-up in the outcome window (0-1) |
+| propensity_uncalibrated | raw LightGBM probability (for audit) |
+| confidence, agreement, completeness | confidence in [0, 1] and its two components (see `confidence.md`) |
+| reason_codes | JSON list of codes from `contracts/reason_codes.py`, e.g. `["HIGH_FUEL_SPEND"]`; empty = `[]` |
+| data_quality_codes | JSON list of data-quality codes; empty = `[]` |
+| evidence_json | JSON list of `contracts.schema.Evidence` objects; empty = `[]` |
+| model_version | e.g. `gp01-lgbm-v1` |
+
+All three list columns are JSON (never blank), so a plain `pd.read_csv` gives no NaN; parse each with `json.loads`.
+
 ## Limitations
 
 - Synthetic data: labels come from a documented logistic formula on visible behaviour plus hidden traits and noise, so the achievable AUC is capped well below 1 and real-world performance will differ.
