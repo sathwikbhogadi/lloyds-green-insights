@@ -23,7 +23,7 @@ _cache: dict[str, dict[str, Any]] = {}
 
 # ---------- Lazy client ----------
 _client = None
-_model_name: str = "gemini-2.5-flash"  # Confirm availability before submission
+_model_name: str = "gemini-3.8-flash"  # Confirm availability before submission
 
 
 def _get_client():

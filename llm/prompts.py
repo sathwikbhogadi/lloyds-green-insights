@@ -65,11 +65,13 @@ RESPONSE_SCHEMA = {
                         "description": "2-3 sentences using the reasons and evidence from FACTS"
                     },
                     "impact_text": {
-                        "type": ["string", "null"],
+                        "type": "string",
+                        "nullable": True,
                         "description": "The impact string copied from FACTS, or null if no impact"
                     },
                     "method_note": {
-                        "type": ["string", "null"],
+                        "type": "string",
+                        "nullable": True,
                         "description": "The method sentence copied from FACTS, or null"
                     },
                     "caveats": {
@@ -78,7 +80,8 @@ RESPONSE_SCHEMA = {
                         "description": "Plain-language caveats from DATA ISSUES / human review"
                     },
                     "action": {
-                        "type": ["string", "null"],
+                        "type": "string",
+                        "nullable": True,
                         "description": "Action text copied from FACTS, or null"
                     }
                 },
