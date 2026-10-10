@@ -185,17 +185,37 @@ def _load_postcode_regions() -> pd.DataFrame:
 def _aggregate_transactions(cutoff: pd.Timestamp) -> pd.DataFrame:
     """
     Aggregate transactions.csv into one row per customer.
-
-    Produces spend totals and counts by category, plus overall summaries.
-    All transactions with date <= cutoff only.
+    Implements FR2: Transaction Categorization via Regex mapping.
     """
     df = _read("transactions.csv")
     df["date"] = _parse_date(df["date"])
     df = df[df["date"] <= cutoff].copy()
-
+    
+    # -------------------------------------------------------------
+    # FR2: Transaction Categorization
+    # -------------------------------------------------------------
+    # We must map raw merchant descriptions to one of:
+    # Fuel, Electricity, Gas, Public Transport, Home Improvement, Automotive, Utilities, Other
+    
+    desc = df["merchant_description"].str.lower()
+    
+    # Pre-allocate as "Other"
+    df["category"] = "Other"
+    
+    # Simple regex rules based on common UK merchants in the dataset
+    df.loc[desc.str.contains("esso|bp|shell|texaco|petrol|fuel"), "category"] = "Fuel"
+    df.loc[desc.str.contains("octopus|british gas|edf|eon|e.on|ovo|scottish power|bulb|energy"), "category"] = "Electricity"
+    # Gas is tricky because of British Gas, but we will assume energy providers cover electricity/dual fuel, 
+    # and explicit ' gas ' or 'calor' goes to Gas.
+    df.loc[desc.str.contains(r"\bgas\b|calor"), "category"] = "Gas"
+    df.loc[desc.str.contains("train|rail|tfl|bus|coach|national express|tube|gwr|lner"), "category"] = "Public Transport"
+    df.loc[desc.str.contains("b&q|wickes|homebase|screwfix|toolstation|ikea|diy"), "category"] = "Home Improvement"
+    df.loc[desc.str.contains("garage|motors|kwit fit|halfords|auto|car|parts|mot"), "category"] = "Automotive"
+    df.loc[desc.str.contains("water|council tax|telecom|broadband|virgin media|bt\b|sky\b|talktalk|utilities"), "category"] = "Utilities"
+    
     # -- overall summaries --
-    debits = df[df["debit_credit"] == "debit"]
-    credits = df[df["debit_credit"] == "credit"]
+    debits = df[df["debit_credit"] == "D"]
+    credits = df[df["debit_credit"] == "C"]
 
     overall_debit = debits.groupby("customer_id")["amount"].agg(
         total_debit_spend_12m="sum",
@@ -210,7 +230,7 @@ def _aggregate_transactions(cutoff: pd.Timestamp) -> pd.DataFrame:
     # -- category-level spend (debits only, since spend = debits) --
     cat_spend = (
         debits
-        .groupby(["customer_id", "merchant_description"])["amount"]
+        .groupby(["customer_id", "category"])["amount"]
         .agg(["sum", "count"])
         .rename(columns={"sum": "spend", "count": "txn_count"})
         .reset_index()
@@ -219,7 +239,7 @@ def _aggregate_transactions(cutoff: pd.Timestamp) -> pd.DataFrame:
     # Pivot into wide format: one column per category
     spend_pivot = cat_spend.pivot_table(
         index="customer_id",
-        columns="merchant_description",
+        columns="category",
         values="spend",
         aggfunc="sum",
         fill_value=0,
@@ -228,7 +248,7 @@ def _aggregate_transactions(cutoff: pd.Timestamp) -> pd.DataFrame:
 
     count_pivot = cat_spend.pivot_table(
         index="customer_id",
-        columns="merchant_description",
+        columns="category",
         values="txn_count",
         aggfunc="sum",
         fill_value=0,
