@@ -1,0 +1,461 @@
+{
+  "data_dir": "C:\\Users\\sathwik pc\\Desktop\\megathon26-cute-pineapples\\data\\generated",
+  "n_transactions": 4390488,
+  "n_unique_normalised": 3208,
+  "n_train_unique": 3208,
+  "n_val_unique": 3103,
+  "n_val_unique_not_in_train": 0,
+  "best_C": 0.1,
+  "cv_macro_f1": {
+    "0.1": 0.8973684354272866,
+    "0.3": 0.8838624892900153,
+    "1.0": 0.8673480693038395,
+    "3.0": 0.8861976105067171,
+    "10.0": 0.8861976105067171
+  },
+  "val": {
+    "baseline": {
+      "rows": {
+        "accuracy": 1.0,
+        "macro_f1": 1.0,
+        "per_class": {
+          "Fuel": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 41438.0
+          },
+          "Electricity": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 14809.0
+          },
+          "Gas": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 7068.0
+          },
+          "Public Transport": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 97015.0
+          },
+          "Home Improvement": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 15443.0
+          },
+          "Automotive": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 56889.0
+          },
+          "Utilities": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 96229.0
+          },
+          "Other": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 329306.0
+          }
+        }
+      },
+      "unique_strings": {
+        "accuracy": 1.0,
+        "macro_f1": 1.0,
+        "per_class": {
+          "Fuel": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 363.0
+          },
+          "Electricity": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 250.0
+          },
+          "Gas": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 7.0
+          },
+          "Public Transport": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 397.0
+          },
+          "Home Improvement": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 451.0
+          },
+          "Automotive": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 521.0
+          },
+          "Utilities": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 27.0
+          },
+          "Other": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1087.0
+          }
+        }
+      },
+      "unique_strings_not_in_train": null
+    },
+    "model": {
+      "rows": {
+        "accuracy": 1.0,
+        "macro_f1": 1.0,
+        "per_class": {
+          "Fuel": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 41438.0
+          },
+          "Electricity": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 14809.0
+          },
+          "Gas": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 7068.0
+          },
+          "Public Transport": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 97015.0
+          },
+          "Home Improvement": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 15443.0
+          },
+          "Automotive": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 56889.0
+          },
+          "Utilities": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 96229.0
+          },
+          "Other": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 329306.0
+          }
+        }
+      },
+      "unique_strings": {
+        "accuracy": 1.0,
+        "macro_f1": 1.0,
+        "per_class": {
+          "Fuel": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 363.0
+          },
+          "Electricity": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 250.0
+          },
+          "Gas": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 7.0
+          },
+          "Public Transport": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 397.0
+          },
+          "Home Improvement": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 451.0
+          },
+          "Automotive": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 521.0
+          },
+          "Utilities": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 27.0
+          },
+          "Other": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1087.0
+          }
+        }
+      },
+      "unique_strings_not_in_train": null
+    }
+  },
+  "unseen_merchants": {
+    "baseline": {
+      "accuracy": 0.5625,
+      "macro_f1": 0.6388888888888888,
+      "per_class": {
+        "Fuel": {
+          "precision": 1.0,
+          "recall": 0.5,
+          "f1": 0.6666666666666666,
+          "support": 4.0
+        },
+        "Electricity": {
+          "precision": 1.0,
+          "recall": 0.2,
+          "f1": 0.3333333333333333,
+          "support": 5.0
+        },
+        "Gas": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 2.0
+        },
+        "Public Transport": {
+          "precision": 1.0,
+          "recall": 0.5,
+          "f1": 0.6666666666666666,
+          "support": 4.0
+        },
+        "Home Improvement": {
+          "precision": 1.0,
+          "recall": 0.5,
+          "f1": 0.6666666666666666,
+          "support": 4.0
+        },
+        "Automotive": {
+          "precision": 1.0,
+          "recall": 0.8,
+          "f1": 0.8888888888888888,
+          "support": 5.0
+        },
+        "Utilities": {
+          "precision": 1.0,
+          "recall": 0.5,
+          "f1": 0.6666666666666666,
+          "support": 6.0
+        },
+        "Other": {
+          "precision": 0.125,
+          "recall": 1.0,
+          "f1": 0.2222222222222222,
+          "support": 2.0
+        }
+      }
+    },
+    "model": {
+      "accuracy": 0.53125,
+      "macro_f1": 0.5762175324675325,
+      "per_class": {
+        "Fuel": {
+          "precision": 0.6666666666666666,
+          "recall": 0.5,
+          "f1": 0.5714285714285714,
+          "support": 4.0
+        },
+        "Electricity": {
+          "precision": 1.0,
+          "recall": 0.4,
+          "f1": 0.5714285714285714,
+          "support": 5.0
+        },
+        "Gas": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 2.0
+        },
+        "Public Transport": {
+          "precision": 0.75,
+          "recall": 0.75,
+          "f1": 0.75,
+          "support": 4.0
+        },
+        "Home Improvement": {
+          "precision": 0.6666666666666666,
+          "recall": 0.5,
+          "f1": 0.5714285714285714,
+          "support": 4.0
+        },
+        "Automotive": {
+          "precision": 0.4,
+          "recall": 0.4,
+          "f1": 0.4,
+          "support": 5.0
+        },
+        "Utilities": {
+          "precision": 0.6,
+          "recall": 0.5,
+          "f1": 0.5454545454545454,
+          "support": 6.0
+        },
+        "Other": {
+          "precision": 0.125,
+          "recall": 0.5,
+          "f1": 0.2,
+          "support": 2.0
+        }
+      }
+    }
+  },
+  "leave_merchant_out": {
+    "model": {
+      "accuracy": 0.49884526558891457,
+      "macro_f1": 0.5352505430793386,
+      "per_class": {
+        "Fuel": {
+          "precision": 0.6415094339622641,
+          "recall": 0.5151515151515151,
+          "f1": 0.5714285714285714,
+          "support": 66.0
+        },
+        "Electricity": {
+          "precision": 0.75,
+          "recall": 0.04838709677419355,
+          "f1": 0.09090909090909091,
+          "support": 62.0
+        },
+        "Gas": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 1.0
+        },
+        "Public Transport": {
+          "precision": 0.8275862068965517,
+          "recall": 0.36923076923076925,
+          "f1": 0.5106382978723404,
+          "support": 65.0
+        },
+        "Home Improvement": {
+          "precision": 0.5714285714285714,
+          "recall": 0.547945205479452,
+          "f1": 0.5594405594405595,
+          "support": 73.0
+        },
+        "Automotive": {
+          "precision": 1.0,
+          "recall": 0.5079365079365079,
+          "f1": 0.6736842105263158,
+          "support": 63.0
+        },
+        "Utilities": {
+          "precision": 0.2727272727272727,
+          "recall": 0.75,
+          "f1": 0.4,
+          "support": 4.0
+        },
+        "Other": {
+          "precision": 0.33905579399141633,
+          "recall": 0.797979797979798,
+          "f1": 0.4759036144578313,
+          "support": 99.0
+        }
+      }
+    },
+    "baseline": {
+      "accuracy": 1.0,
+      "macro_f1": 1.0,
+      "per_class": {
+        "Fuel": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 66.0
+        },
+        "Electricity": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 62.0
+        },
+        "Gas": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 1.0
+        },
+        "Public Transport": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 65.0
+        },
+        "Home Improvement": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 73.0
+        },
+        "Automotive": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 63.0
+        },
+        "Utilities": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 4.0
+        },
+        "Other": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 99.0
+        }
+      }
+    }
+  },
+  "unseen_strings_present_in_data": []
+}

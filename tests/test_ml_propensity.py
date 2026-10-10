@@ -1,101 +1,85 @@
-import pytest
-import pandas as pd
-import numpy as np
-from pathlib import Path
-import tempfile
+"""Tests for the propensity models (models/propensity.py). Run: pytest tests/test_ml_propensity.py"""
+import json
+import subprocess
 import sys
+from pathlib import Path
 
-# Ensure models module can be imported
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from models.propensity import load_and_prep_data
+import joblib
+import numpy as np
+import pandas as pd
+import pytest
 
-def create_fake_data(tmp_path):
-    generated = tmp_path / "data" / "generated"
-    generated.mkdir(parents=True, exist_ok=True)
-    artifacts = tmp_path / "artifacts"
-    artifacts.mkdir(parents=True, exist_ok=True)
-    
-    # Fake labels
-    labels = pd.DataFrame({
-        "customer_id": [f"C{i:03d}" for i in range(1, 101)],
-        "product_id": ["GP01"] * 100,
-        "applicable": [True] * 90 + [False] * 10,
-        "take_up": np.random.randint(0, 2, 100)
-    })
-    
-    # Fake splits
-    splits = pd.DataFrame({
-        "customer_id": [f"C{i:03d}" for i in range(1, 101)],
-        "split": ["train"] * 70 + ["val"] * 15 + ["test"] * 15
-    })
-    
-    # Fake features
-    features = pd.DataFrame({
-        "customer_id": [f"C{i:03d}" for i in range(1, 101)],
-        "age": np.random.randint(18, 80, 100),
-        "income_band_ord": np.random.randint(0, 5, 100),
-        "home_owner": np.random.randint(0, 2, 100),
-        "region": ["London", "North West", "Scotland", "Wales"] * 25,
-        "tenure_months": np.random.randint(1, 120, 100),
-        "months_observed": 12,
-        "sustainability_pref_ord": [0, 1, 2, np.nan] * 25,
-        "digital_usage_ord": np.random.randint(0, 3, 100),
-        "spend_fuel_12m": np.random.uniform(0, 2000, 100),
-        "spend_electricity_12m": np.random.uniform(0, 1000, 100),
-        "spend_gas_12m": np.random.uniform(0, 1000, 100),
-        "spend_public_transport_12m": np.random.uniform(0, 500, 100),
-        "spend_home_improvement_12m": np.random.uniform(0, 5000, 100),
-        "spend_automotive_12m": np.random.uniform(0, 2000, 100),
-        "spend_utilities_12m": np.random.uniform(0, 1500, 100),
-        "fuel_txn_count_12m": np.random.randint(0, 50, 100),
-        "has_vehicle": np.random.randint(0, 2, 100),
-        "fuel_type": ["petrol", "diesel", "hybrid", "electric", "none"] * 20,
-        "vehicle_age": np.random.randint(1, 15, 100),
-        "annual_mileage": [10000, 5000, np.nan, 12000] * 25,
-        "has_vehicle_loan": np.random.randint(0, 2, 100),
-        "has_mortgage": np.random.randint(0, 2, 100),
-        "has_investments": np.random.randint(0, 2, 100),
-        "n_products": np.random.randint(1, 5, 100),
-        "holds_gp01": np.random.randint(0, 2, 100),
-        "holds_gp02": np.random.randint(0, 2, 100),
-        "holds_gp03": np.random.randint(0, 2, 100),
-        "elec_kwh_12m": np.random.uniform(1000, 5000, 100),
-        "gas_kwh_12m": np.random.uniform(2000, 15000, 100),
-        "energy_months_observed": 12,
-        "paper_statements_last_month": np.random.randint(0, 5, 100),
-        "paper_statements_12m": np.random.randint(0, 60, 100),
-        "digital_txn_mean": np.random.uniform(0, 100, 100),
-        "branch_visits_mean": np.random.uniform(0, 5, 100),
-        "flag_missing_energy": 0,
-        "flag_missing_mileage": 0,
-        "flag_missing_pref": 0,
-        "flag_thin_history": 0,
-        "flag_missing_demographics": 0,
-        "flag_conflict_ev_fuel": 0,
-        "has_solar_pv": 0
-    })
-    
-    labels.to_csv(generated / "labels_takeup.csv", index=False)
-    splits.to_csv(generated / "splits.csv", index=False)
-    features.to_csv(artifacts / "features.csv", index=False)
-    
-    return tmp_path
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from contracts.reason_codes import DATA_QUALITY_CODES, REASON_CODES  # noqa: E402
+from models import features_standin as F  # noqa: E402
+from models import propensity as P  # noqa: E402
 
-def test_missing_column_fails(tmp_path):
-    base_dir = create_fake_data(tmp_path)
-    df = pd.read_csv(base_dir / "artifacts" / "features.csv")
-    df = df.drop(columns=["age"])
-    df.to_csv(base_dir / "artifacts" / "features.csv", index=False)
-    
-    with pytest.raises(ValueError, match="Missing columns in features"):
-        load_and_prep_data("GP01", base_dir)
 
-def test_data_prep_no_leakage(tmp_path):
-    base_dir = create_fake_data(tmp_path)
-    X_train, y_train, X_val, y_val = load_and_prep_data("GP01", base_dir)
-    
-    # Check no overlap between train and val
-    assert len(set(X_train.index).intersection(set(X_val.index))) == 0
-    # Check sizes roughly match splits
-    assert len(X_train) <= 70
-    assert len(X_val) <= 15
+@pytest.fixture(scope="module")
+def small(tmp_path_factory):
+    """1,000-customer dataset + features, with all propensity outputs redirected to a temp folder."""
+    tmp = tmp_path_factory.mktemp("prop")
+    data = tmp / "data"
+    subprocess.run([sys.executable, str(ROOT / "data" / "generate_synthetic.py"), "--n", "1000", "--out", str(data)],
+                   check=True, capture_output=True)
+    feats = tmp / "features.csv"
+    F.build(data, "true").to_csv(feats, index=False)
+    P.MODEL_DIR, P.FIG_DIR, P.SCORES_CSV = tmp / "models", tmp / "figures", tmp / "propensity_scores.csv"
+    P.FIG_DIR.mkdir()
+    return data, feats
+
+
+@pytest.fixture(scope="module")
+def gp04(small):
+    data, feats = small
+    return P.run_product("GP04", data, feats)
+
+
+def test_no_forbidden_features():
+    for product, cols in P.FEATURES.items():
+        assert not set(cols) & P.FORBIDDEN, product
+
+
+def test_scores_cover_all_customers_and_are_probabilities(gp04, small):
+    s = gp04["_scored"]
+    n_customers = len(pd.read_csv(small[0] / "customers.csv"))
+    assert len(s) == n_customers and s["customer_id"].is_unique
+    assert s["propensity"].between(0, 1).all() and s["propensity_uncalibrated"].between(0, 1).all()
+    assert s["confidence"].between(0, 1).all()
+
+
+def test_fitted_on_train_only(gp04, small):
+    data, _ = small
+    lab = pd.read_csv(data / "labels_takeup.csv")
+    spl = pd.read_csv(data / "splits.csv")
+    lab = lab[(lab["product_id"] == "GP04") & lab["applicable"]].merge(spl, on="customer_id")
+    n_train = int((lab["split"] == "train").sum())
+    art = joblib.load(P.MODEL_DIR / "GP04_lgbm.joblib")
+    assert art["n_train_rows"] == n_train == gp04["n_train"]
+    assert art["calibrator"].n_train_rows_ == n_train          # calibrated on OOF train predictions
+    assert joblib.load(P.MODEL_DIR / "GP04_rule.joblib")["model"].n_train_rows_ == n_train
+
+
+def test_same_seed_same_scores(gp04, small):
+    again = P.run_product("GP04", *small)["_scored"]
+    pd.testing.assert_frame_equal(gp04["_scored"], again)
+
+
+def test_metrics_are_sane(gp04):
+    v = gp04["val"]
+    assert v["prevalence"]["roc_auc"] == pytest.approx(0.5)
+    assert 0.5 < v["lgbm"]["roc_auc"] < 0.99
+    assert v["lgbm"]["roc_auc_ci"][0] <= v["lgbm"]["roc_auc"] <= v["lgbm"]["roc_auc_ci"][1]
+
+
+def test_list_columns_are_json_and_never_nan(gp04):
+    P.write_scores(gp04["_scored"], ["GP04"])
+    s = pd.read_csv(P.SCORES_CSV)                       # plain read, no special options
+    registries = {"reason_codes": REASON_CODES, "data_quality_codes": DATA_QUALITY_CODES, "evidence_json": None}
+    for col, registry in registries.items():
+        assert s[col].notna().all(), f"{col} has NaN"
+        parsed = s[col].map(json.loads)
+        assert parsed.map(lambda v: isinstance(v, list)).all(), col
+        if registry is not None:
+            assert {c for codes in parsed for c in codes} <= set(registry), col
