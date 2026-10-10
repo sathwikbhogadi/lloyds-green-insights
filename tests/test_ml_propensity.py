@@ -1,4 +1,5 @@
 """Tests for the propensity models (models/propensity.py). Run: pytest tests/test_ml_propensity.py"""
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -24,7 +25,7 @@ def small(tmp_path_factory):
                    check=True, capture_output=True)
     feats = tmp / "features.csv"
     F.build(data, "true").to_csv(feats, index=False)
-    P.MODEL_DIR, P.FIG_DIR = tmp / "models", tmp / "figures"
+    P.MODEL_DIR, P.FIG_DIR, P.SCORES_CSV = tmp / "models", tmp / "figures", tmp / "propensity_scores.csv"
     P.FIG_DIR.mkdir()
     return data, feats
 
@@ -72,8 +73,13 @@ def test_metrics_are_sane(gp04):
     assert v["lgbm"]["roc_auc_ci"][0] <= v["lgbm"]["roc_auc"] <= v["lgbm"]["roc_auc_ci"][1]
 
 
-def test_placeholder_codes_are_valid(gp04):
-    s = gp04["_scored"]
-    for col, registry in (("reason_codes", REASON_CODES), ("data_quality_codes", DATA_QUALITY_CODES)):
-        codes = {c for v in s[col].fillna("") for c in v.split("|") if c}
-        assert codes <= set(registry), col
+def test_list_columns_are_json_and_never_nan(gp04):
+    P.write_scores(gp04["_scored"], ["GP04"])
+    s = pd.read_csv(P.SCORES_CSV)                       # plain read, no special options
+    registries = {"reason_codes": REASON_CODES, "data_quality_codes": DATA_QUALITY_CODES, "evidence_json": None}
+    for col, registry in registries.items():
+        assert s[col].notna().all(), f"{col} has NaN"
+        parsed = s[col].map(json.loads)
+        assert parsed.map(lambda v: isinstance(v, list)).all(), col
+        if registry is not None:
+            assert {c for codes in parsed for c in codes} <= set(registry), col

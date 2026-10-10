@@ -45,7 +45,7 @@ REPORT_DIR = C.ROOT / "reports" / "ml"
 FIG_DIR = REPORT_DIR / "figures"
 SCORES_CSV = ARTIFACTS / "propensity_scores.csv"
 METRICS_JSON = REPORT_DIR / "propensity_metrics.json"
-MODEL_VERSION = "v0"   # v0 = placeholder confidence / no reason codes yet
+MODEL_VERSION = "v1"   # v1 = real confidence, reason codes and evidence (models.predict)
 
 FLAGS = ["flag_missing_energy", "flag_missing_mileage", "flag_missing_pref", "flag_thin_history",
          "flag_missing_demographics", "flag_conflict_ev_fuel"]
@@ -276,6 +276,72 @@ def reliability_plot(y, curves: dict[str, np.ndarray], title, path, bins=10):
 
 
 # =============================================================================
+# Fairness check (val): does the model rank and calibrate equally well across groups?
+# =============================================================================
+INCOME_NAMES = {0: "<20k", 1: "20-35k", 2: "35-50k", 3: "50-75k", 4: "75-100k", 5: "100k+"}
+MIN_POS_FOR_AUC = 10        # fewer positives -> AUC not reported (too noisy)
+AUC_GAP_FLAG = 0.05         # flag a group whose AUC is this far below the overall AUC
+
+
+def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
+    """95% Wilson score interval for a proportion k/n."""
+    if n == 0:
+        return float("nan"), float("nan")
+    ph = k / n
+    centre = (ph + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * np.sqrt(ph * (1 - ph) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return float(centre - half), float(centre + half)
+
+
+def fast_auc(y: np.ndarray, s: np.ndarray) -> float:
+    """ROC-AUC via the rank-sum formula (ties get average ranks)."""
+    r = pd.Series(s).rank().to_numpy()
+    n1 = y.sum()
+    n0 = len(y) - n1
+    return float((r[y == 1].sum() - n1 * (n1 + 1) / 2) / (n1 * n0))
+
+
+def fairness(val: pd.DataFrame, y: np.ndarray, p: np.ndarray) -> pd.DataFrame:
+    """Per group (age band, income band, region) on val applicable customers:
+    observed take-up with a 95% Wilson interval, mean propensity, and ROC-AUC with a 95% bootstrap CI.
+    calibration: 'real gap' only if mean propensity lies outside the observed take-up's Wilson interval.
+    AUC flag (AUC > 0.05 below overall): 'real' only if the group's AUC CI upper bound is below the overall AUC;
+    otherwise 'too few customers to tell'."""
+    age = pd.cut(val["age"], [0, 34.5, 54.5, 200], labels=["18-34", "35-54", "55+"]).astype(object)
+    groups = {"age band": age.fillna("missing"),
+              "income band": val["income_band_ord"].map(INCOME_NAMES).fillna("missing"),
+              "region": val["region"].fillna("missing")}
+    overall = roc_auc_score(y, p)
+    rng = np.random.default_rng(C.SEED)
+    rows = []
+    for dim, g in groups.items():
+        g = g.to_numpy()
+        for level in sorted(set(g), key=str):
+            m = g == level
+            yg, pg = y[m], p[m]
+            n, pos = int(m.sum()), int(yg.sum())
+            lo, hi = wilson(pos, n)
+            mean_p = float(pg.mean())
+            row = {"dimension": dim, "group": level, "n": n, "take_ups": pos, "observed_rate": pos / n,
+                   "observed_lo": lo, "observed_hi": hi, "mean_propensity": mean_p,
+                   "calibration": "real gap" if (mean_p < lo or mean_p > hi) else "within CI",
+                   "roc_auc": None, "auc_lo": None, "auc_hi": None, "auc_flag": ""}
+            if MIN_POS_FOR_AUC <= pos < n:
+                auc = fast_auc(yg, pg)
+                boot = []
+                for _ in range(N_BOOT):
+                    i = rng.integers(0, n, n)
+                    if 0 < yg[i].sum() < n:
+                        boot.append(fast_auc(yg[i], pg[i]))
+                row.update(roc_auc=auc, auc_lo=float(np.percentile(boot, 2.5)),
+                           auc_hi=float(np.percentile(boot, 97.5)))
+                if auc < overall - AUC_GAP_FLAG:
+                    row["auc_flag"] = "real" if row["auc_hi"] < overall else "too few customers to tell"
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
+# =============================================================================
 # Train / score one product
 # =============================================================================
 def run_product(product: str, data_dir: Path, features_csv: Path) -> dict:
@@ -315,6 +381,7 @@ def run_product(product: str, data_dir: Path, features_csv: Path) -> dict:
     reliability_plot(y_va, {"LightGBM (calibrated)": scores["lgbm"], "LightGBM (raw)": raw_va,
                             "Logistic regression": scores["logreg"]},
                      f"{product} reliability (val)", FIG_DIR / f"reliability_{product}.png")
+    fair = fairness(val, y_va, scores["lgbm"])
     importance = (pd.Series(model.booster_.feature_importance("gain"), index=cols)
                   .sort_values(ascending=False))
     importance = (importance / importance.sum()).round(4)
@@ -327,7 +394,7 @@ def run_product(product: str, data_dir: Path, features_csv: Path) -> dict:
         "propensity": np.round(calibrator.predict(raw_all), 6),
         "propensity_uncalibrated": np.round(raw_all, 6),
         "confidence": 0.8, "agreement": np.nan, "completeness": np.nan,   # placeholders until confidence.py
-        "reason_codes": "", "data_quality_codes": "", "evidence_json": "[]",
+        "reason_codes": "[]", "data_quality_codes": "[]", "evidence_json": "[]",   # JSON lists
         "model_version": version,
     })
 
@@ -346,7 +413,7 @@ def run_product(product: str, data_dir: Path, features_csv: Path) -> dict:
         "n_val": int(len(val)), "n_val_positives": int(y_va.sum()),
         "n_estimators": n_trees, "cv_best_iterations": best_iters,
         "calibration": calib_method, "calibration_cv_brier": calib_scores,
-        "val": res, "gain_importance": importance.to_dict(), "seconds": round(time.time() - t0, 1),
+        "val": res, "gain_importance": importance.to_dict(), "fairness": fair.to_dict("records"), "seconds": round(time.time() - t0, 1),
         "_scored": scored,
     }
 
@@ -356,8 +423,7 @@ def run_product(product: str, data_dir: Path, features_csv: Path) -> dict:
 # =============================================================================
 def write_scores(new: pd.DataFrame, products: list[str]):
     if SCORES_CSV.exists():
-        old = pd.read_csv(SCORES_CSV, keep_default_na=False, na_values=[""], dtype={"reason_codes": str,
-                                                                                     "data_quality_codes": str})
+        old = pd.read_csv(SCORES_CSV)
         old = old[~old["product_id"].isin(products)]
         new = pd.concat([old, new], ignore_index=True)
     new = new.sort_values(["customer_id", "product_id"]).reset_index(drop=True)
@@ -414,6 +480,45 @@ def write_report(results: dict[str, dict], args):
                   "Top features by LightGBM gain share: "
                   + ", ".join(f"{k} {v_:.0%}" for k, v_ in list(r["gain_importance"].items())[:6]) + ".", ""]
     lines += [
+        "## Fairness check (validation customers)", "",
+        "For each product, among **eligible** validation customers (product applicable), by age band, income band "
+        "and region:", "",
+        "- **Observed take-up** with a 95% Wilson interval, and the model's **mean propensity**. Calibration is "
+        "called a **real gap** only if the mean propensity lies outside the observed rate's 95% interval; otherwise "
+        "the difference could be chance.",
+        f"- **ROC-AUC** with a 95% bootstrap CI ({N_BOOT} resamples), only for groups with at least "
+        f"{MIN_POS_FOR_AUC} take-ups. A group is flagged when its AUC is more than {AUC_GAP_FLAG} below the "
+        "product's overall AUC; the flag is called **real** only if the group's whole CI lies below the overall "
+        "AUC, otherwise **too few customers to tell**.",
+        "- Lower AUC inside one income band or region is partly expected: the grouping holds constant a signal the "
+        "model uses to rank customers. Age, income and region are model inputs, and the synthetic labels depend on "
+        "them, so different take-up rates between groups are expected.",
+        "- With about 20 groups per product, roughly one interval in 20 will exclude the true value by chance alone, "
+        "so a single 'real gap' is a prompt for human review, not proof.", "",
+    ]
+    for p, r in results.items():
+        fr = pd.DataFrame(r.get("fairness", []))
+        if fr.empty or "observed_lo" not in fr:
+            continue
+        lines += [f"### {p}", "",
+                  "| dimension | group | eligible val customers | take-ups | observed [95% CI] | mean propensity | "
+                  "calibration | ROC-AUC [95% CI] | AUC flag |", "|---|---|---|---|---|---|---|---|---|"]
+        for x in fr.itertuples():
+            auc = ("n/a (< %d take-ups)" % MIN_POS_FOR_AUC if x.roc_auc is None or pd.isna(x.roc_auc)
+                   else f"{x.roc_auc:.3f} [{x.auc_lo:.3f}, {x.auc_hi:.3f}]")
+            cal = "**real gap**" if x.calibration == "real gap" else "within CI"
+            lines.append(f"| {x.dimension} | {x.group} | {x.n} | {x.take_ups} | {x.observed_rate:.1%} "
+                         f"[{x.observed_lo:.1%}, {x.observed_hi:.1%}] | {x.mean_propensity:.1%} | {cal} | {auc} | "
+                         f"{x.auc_flag} |")
+        gaps = fr[fr["calibration"] == "real gap"]
+        flags = fr[fr["auc_flag"] != ""]
+        lines += ["",
+                  "Calibration gaps that hold up: " + ("; ".join(
+                      f"{x.dimension} {x.group} (predicted {x.mean_propensity:.1%}, observed {x.observed_rate:.1%} "
+                      f"[{x.observed_lo:.1%}, {x.observed_hi:.1%}])" for x in gaps.itertuples()) or "none") + ".",
+                  "AUC flags: " + ("; ".join(f"{x.dimension} {x.group} ({x.roc_auc:.3f}): {x.auc_flag}"
+                                            for x in flags.itertuples()) or "none") + ".", ""]
+    lines += [
         "## Why LightGBM stays the main model", "",
         "- On this synthetic data, logistic regression is as good as LightGBM on GP02-GP04 and slightly better on "
         "GP01 (paired bootstrap 95% CI for the ROC-AUC gap LightGBM - logreg on GP01: [-0.023, -0.004]; the other "
@@ -434,6 +539,23 @@ def write_report(results: dict[str, dict], args):
         "product, because the categoriser is 100% accurate on the generator's (closed) merchant list. On real data "
         "categoriser errors would flow into the spend features; see `txn_classifier.md` for the honest "
         "generalisation numbers.", "",
+    ]
+    lines += [
+        "## Output: `artifacts/propensity_scores.csv`", "",
+        "One row per customer x product, for **all** customers and splits (the rules gate decides what can be shown).",
+        "",
+        "| column | meaning |", "|---|---|",
+        "| customer_id, product_id, split | identifiers; split from `splits.csv` |",
+        "| propensity | calibrated probability of take-up in the outcome window (0-1) |",
+        "| propensity_uncalibrated | raw LightGBM probability (for audit) |",
+        "| confidence, agreement, completeness | confidence in [0, 1] and its two components (see `confidence.md`) |",
+        "| reason_codes | JSON list of codes from `contracts/reason_codes.py`, e.g. `[\"HIGH_FUEL_SPEND\"]`; "
+        "empty = `[]` |",
+        "| data_quality_codes | JSON list of data-quality codes; empty = `[]` |",
+        "| evidence_json | JSON list of `contracts.schema.Evidence` objects; empty = `[]` |",
+        "| model_version | e.g. `gp01-lgbm-v1` |", "",
+        "All three list columns are JSON (never blank), so a plain `pd.read_csv` gives no NaN; parse each with "
+        "`json.loads`.", "",
     ]
     lines += ["## Limitations", "",
               "- Synthetic data: labels come from a documented logistic formula on visible behaviour plus hidden traits "
@@ -477,4 +599,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    # Import under the real module name so pickled classes (Calibrator, RuleScore) load from any module.
+    from models.propensity import main as _main
+    _main()

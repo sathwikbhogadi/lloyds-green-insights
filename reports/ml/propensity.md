@@ -82,6 +82,139 @@ PR-AUC of a random model = base rate = 0.232. Paired bootstrap 95% CI for ROC-AU
 
 Top features by LightGBM gain share: digital_txn_mean 64%, digital_usage_ord 17%, branch_visits_mean 8%, age 7%, sustainability_pref_ord 2%, n_products 2%.
 
+## Fairness check (validation customers)
+
+For each product, among **eligible** validation customers (product applicable), by age band, income band and region:
+
+- **Observed take-up** with a 95% Wilson interval, and the model's **mean propensity**. Calibration is called a **real gap** only if the mean propensity lies outside the observed rate's 95% interval; otherwise the difference could be chance.
+- **ROC-AUC** with a 95% bootstrap CI (1000 resamples), only for groups with at least 10 take-ups. A group is flagged when its AUC is more than 0.05 below the product's overall AUC; the flag is called **real** only if the group's whole CI lies below the overall AUC, otherwise **too few customers to tell**.
+- Lower AUC inside one income band or region is partly expected: the grouping holds constant a signal the model uses to rank customers. Age, income and region are model inputs, and the synthetic labels depend on them, so different take-up rates between groups are expected.
+- With about 20 groups per product, roughly one interval in 20 will exclude the true value by chance alone, so a single 'real gap' is a prompt for human review, not proof.
+
+### GP01
+
+| dimension | group | eligible val customers | take-ups | observed [95% CI] | mean propensity | calibration | ROC-AUC [95% CI] | AUC flag |
+|---|---|---|---|---|---|---|---|---|
+| age band | 18-34 | 716 | 44 | 6.1% [4.6%, 8.1%] | 6.0% | within CI | 0.803 [0.732, 0.865] |  |
+| age band | 35-54 | 1334 | 100 | 7.5% [6.2%, 9.0%] | 6.9% | within CI | 0.771 [0.734, 0.807] |  |
+| age band | 55+ | 814 | 53 | 6.5% [5.0%, 8.4%] | 6.7% | within CI | 0.813 [0.762, 0.859] |  |
+| age band | missing | 22 | 1 | 4.5% [0.8%, 21.8%] | 8.3% | within CI | n/a (< 10 take-ups) |  |
+| income band | 100k+ | 210 | 30 | 14.3% [10.2%, 19.7%] | 11.2% | within CI | 0.645 [0.550, 0.732] | real |
+| income band | 20-35k | 705 | 31 | 4.4% [3.1%, 6.2%] | 4.7% | within CI | 0.788 [0.705, 0.859] |  |
+| income band | 35-50k | 629 | 45 | 7.2% [5.4%, 9.4%] | 5.9% | within CI | 0.757 [0.696, 0.816] |  |
+| income band | 50-75k | 550 | 41 | 7.5% [5.5%, 10.0%] | 9.1% | within CI | 0.786 [0.717, 0.852] |  |
+| income band | 75-100k | 297 | 32 | 10.8% [7.7%, 14.8%] | 9.6% | within CI | 0.763 [0.677, 0.841] |  |
+| income band | <20k | 472 | 17 | 3.6% [2.3%, 5.7%] | 3.8% | within CI | 0.882 [0.816, 0.941] |  |
+| income band | missing | 23 | 2 | 8.7% [2.4%, 26.8%] | 7.1% | within CI | n/a (< 10 take-ups) |  |
+| region | East Midlands | 135 | 18 | 13.3% [8.6%, 20.1%] | 7.2% | **real gap** | 0.774 [0.665, 0.880] |  |
+| region | East of England | 149 | 12 | 8.1% [4.7%, 13.5%] | 7.6% | within CI | 0.866 [0.768, 0.945] |  |
+| region | London | 612 | 18 | 2.9% [1.9%, 4.6%] | 3.9% | within CI | 0.888 [0.833, 0.934] |  |
+| region | North East | 145 | 11 | 7.6% [4.3%, 13.1%] | 7.5% | within CI | 0.783 [0.615, 0.930] |  |
+| region | North West | 332 | 22 | 6.6% [4.4%, 9.8%] | 6.8% | within CI | 0.762 [0.649, 0.864] |  |
+| region | Northern Ireland | 72 | 4 | 5.6% [2.2%, 13.4%] | 7.9% | within CI | n/a (< 10 take-ups) |  |
+| region | Scotland | 307 | 13 | 4.2% [2.5%, 7.1%] | 7.8% | **real gap** | 0.660 [0.542, 0.788] | real |
+| region | South East | 306 | 30 | 9.8% [7.0%, 13.7%] | 7.4% | within CI | 0.747 [0.680, 0.817] |  |
+| region | South West | 250 | 19 | 7.6% [4.9%, 11.6%] | 8.1% | within CI | 0.766 [0.659, 0.867] |  |
+| region | Wales | 157 | 18 | 11.5% [7.4%, 17.4%] | 7.7% | within CI | 0.787 [0.678, 0.886] |  |
+| region | West Midlands | 228 | 15 | 6.6% [4.0%, 10.6%] | 6.6% | within CI | 0.793 [0.687, 0.883] |  |
+| region | Yorkshire and the Humber | 193 | 18 | 9.3% [6.0%, 14.3%] | 7.1% | within CI | 0.790 [0.686, 0.885] |  |
+
+Calibration gaps that hold up: region East Midlands (predicted 7.2%, observed 13.3% [8.6%, 20.1%]); region Scotland (predicted 7.8%, observed 4.2% [2.5%, 7.1%]).
+AUC flags: income band 100k+ (0.645): real; region Scotland (0.660): real.
+
+### GP02
+
+| dimension | group | eligible val customers | take-ups | observed [95% CI] | mean propensity | calibration | ROC-AUC [95% CI] | AUC flag |
+|---|---|---|---|---|---|---|---|---|
+| age band | 18-34 | 218 | 15 | 6.9% [4.2%, 11.0%] | 7.6% | within CI | 0.833 [0.736, 0.909] |  |
+| age band | 35-54 | 834 | 57 | 6.8% [5.3%, 8.8%] | 6.8% | within CI | 0.782 [0.722, 0.837] |  |
+| age band | 55+ | 715 | 36 | 5.0% [3.7%, 6.9%] | 5.6% | within CI | 0.793 [0.708, 0.861] |  |
+| age band | missing | 14 | 0 | 0.0% [0.0%, 21.5%] | 5.5% | within CI | n/a (< 10 take-ups) |  |
+| income band | 100k+ | 213 | 32 | 15.0% [10.8%, 20.4%] | 16.5% | within CI | 0.696 [0.595, 0.789] | real |
+| income band | 20-35k | 349 | 8 | 2.3% [1.2%, 4.5%] | 2.4% | within CI | n/a (< 10 take-ups) |  |
+| income band | 35-50k | 410 | 10 | 2.4% [1.3%, 4.4%] | 3.8% | within CI | 0.705 [0.564, 0.831] | too few customers to tell |
+| income band | 50-75k | 411 | 25 | 6.1% [4.2%, 8.8%] | 6.6% | within CI | 0.717 [0.620, 0.813] | too few customers to tell |
+| income band | 75-100k | 250 | 30 | 12.0% [8.5%, 16.6%] | 10.2% | within CI | 0.779 [0.691, 0.859] |  |
+| income band | <20k | 133 | 2 | 1.5% [0.4%, 5.3%] | 1.5% | within CI | n/a (< 10 take-ups) |  |
+| income band | missing | 15 | 1 | 6.7% [1.2%, 29.8%] | 4.7% | within CI | n/a (< 10 take-ups) |  |
+| region | East Midlands | 91 | 5 | 5.5% [2.4%, 12.2%] | 6.4% | within CI | n/a (< 10 take-ups) |  |
+| region | East of England | 91 | 7 | 7.7% [3.8%, 15.0%] | 5.4% | within CI | n/a (< 10 take-ups) |  |
+| region | London | 301 | 24 | 8.0% [5.4%, 11.6%] | 7.7% | within CI | 0.773 [0.663, 0.873] |  |
+| region | North East | 86 | 5 | 5.8% [2.5%, 12.9%] | 5.1% | within CI | n/a (< 10 take-ups) |  |
+| region | North West | 208 | 7 | 3.4% [1.6%, 6.8%] | 6.2% | within CI | n/a (< 10 take-ups) |  |
+| region | Northern Ireland | 41 | 2 | 4.9% [1.3%, 16.1%] | 4.2% | within CI | n/a (< 10 take-ups) |  |
+| region | Scotland | 202 | 10 | 5.0% [2.7%, 8.9%] | 6.3% | within CI | 0.840 [0.722, 0.927] |  |
+| region | South East | 199 | 13 | 6.5% [3.9%, 10.9%] | 6.4% | within CI | 0.863 [0.749, 0.956] |  |
+| region | South West | 190 | 12 | 6.3% [3.6%, 10.7%] | 6.0% | within CI | 0.740 [0.627, 0.848] | too few customers to tell |
+| region | Wales | 109 | 7 | 6.4% [3.1%, 12.7%] | 5.5% | within CI | n/a (< 10 take-ups) |  |
+| region | West Midlands | 140 | 6 | 4.3% [2.0%, 9.0%] | 7.9% | within CI | n/a (< 10 take-ups) |  |
+| region | Yorkshire and the Humber | 123 | 10 | 8.1% [4.5%, 14.3%] | 6.2% | within CI | 0.720 [0.537, 0.871] | too few customers to tell |
+
+Calibration gaps that hold up: none.
+AUC flags: income band 100k+ (0.696): real; income band 35-50k (0.705): too few customers to tell; income band 50-75k (0.717): too few customers to tell; region South West (0.740): too few customers to tell; region Yorkshire and the Humber (0.720): too few customers to tell.
+
+### GP03
+
+| dimension | group | eligible val customers | take-ups | observed [95% CI] | mean propensity | calibration | ROC-AUC [95% CI] | AUC flag |
+|---|---|---|---|---|---|---|---|---|
+| age band | 18-34 | 205 | 13 | 6.3% [3.7%, 10.5%] | 6.0% | within CI | 0.905 [0.831, 0.960] |  |
+| age band | 35-54 | 806 | 51 | 6.3% [4.8%, 8.2%] | 5.4% | within CI | 0.898 [0.843, 0.942] |  |
+| age band | 55+ | 714 | 30 | 4.2% [3.0%, 5.9%] | 4.9% | within CI | 0.914 [0.846, 0.965] |  |
+| age band | missing | 15 | 1 | 6.7% [1.2%, 29.8%] | 6.2% | within CI | n/a (< 10 take-ups) |  |
+| income band | 100k+ | 196 | 35 | 17.9% [13.1%, 23.8%] | 13.6% | within CI | 0.853 [0.773, 0.918] | too few customers to tell |
+| income band | 20-35k | 350 | 5 | 1.4% [0.6%, 3.3%] | 2.0% | within CI | n/a (< 10 take-ups) |  |
+| income band | 35-50k | 405 | 10 | 2.5% [1.3%, 4.5%] | 3.1% | within CI | 0.786 [0.575, 0.952] | too few customers to tell |
+| income band | 50-75k | 402 | 26 | 6.5% [4.5%, 9.3%] | 5.7% | within CI | 0.873 [0.793, 0.951] |  |
+| income band | 75-100k | 238 | 19 | 8.0% [5.2%, 12.1%] | 8.6% | within CI | 0.954 [0.922, 0.982] |  |
+| income band | <20k | 135 | 0 | 0.0% [0.0%, 2.8%] | 1.1% | within CI | n/a (< 10 take-ups) |  |
+| income band | missing | 14 | 0 | 0.0% [0.0%, 21.5%] | 3.1% | within CI | n/a (< 10 take-ups) |  |
+| region | East Midlands | 86 | 4 | 4.7% [1.8%, 11.4%] | 3.8% | within CI | n/a (< 10 take-ups) |  |
+| region | East of England | 91 | 2 | 2.2% [0.6%, 7.7%] | 3.3% | within CI | n/a (< 10 take-ups) |  |
+| region | London | 295 | 17 | 5.8% [3.6%, 9.0%] | 7.0% | within CI | 0.894 [0.770, 0.977] |  |
+| region | North East | 86 | 3 | 3.5% [1.2%, 9.8%] | 3.6% | within CI | n/a (< 10 take-ups) |  |
+| region | North West | 206 | 10 | 4.9% [2.7%, 8.7%] | 3.9% | within CI | 0.938 [0.846, 0.997] |  |
+| region | Northern Ireland | 37 | 1 | 2.7% [0.5%, 13.8%] | 3.5% | within CI | n/a (< 10 take-ups) |  |
+| region | Scotland | 196 | 3 | 1.5% [0.5%, 4.4%] | 3.2% | within CI | n/a (< 10 take-ups) |  |
+| region | South East | 193 | 20 | 10.4% [6.8%, 15.5%] | 7.4% | within CI | 0.891 [0.802, 0.969] |  |
+| region | South West | 188 | 18 | 9.6% [6.1%, 14.6%] | 7.6% | within CI | 0.873 [0.758, 0.957] |  |
+| region | Wales | 108 | 4 | 3.7% [1.4%, 9.1%] | 5.2% | within CI | n/a (< 10 take-ups) |  |
+| region | West Midlands | 136 | 5 | 3.7% [1.6%, 8.3%] | 3.8% | within CI | n/a (< 10 take-ups) |  |
+| region | Yorkshire and the Humber | 118 | 8 | 6.8% [3.5%, 12.8%] | 5.7% | within CI | n/a (< 10 take-ups) |  |
+
+Calibration gaps that hold up: none.
+AUC flags: income band 100k+ (0.853): too few customers to tell; income band 35-50k (0.786): too few customers to tell.
+
+### GP04
+
+| dimension | group | eligible val customers | take-ups | observed [95% CI] | mean propensity | calibration | ROC-AUC [95% CI] | AUC flag |
+|---|---|---|---|---|---|---|---|---|
+| age band | 18-34 | 124 | 53 | 42.7% [34.4%, 51.5%] | 41.6% | within CI | 0.867 [0.800, 0.922] |  |
+| age band | 35-54 | 510 | 150 | 29.4% [25.6%, 33.5%] | 26.9% | within CI | 0.806 [0.764, 0.845] |  |
+| age band | 55+ | 522 | 65 | 12.5% [9.9%, 15.6%] | 14.8% | within CI | 0.836 [0.775, 0.883] |  |
+| age band | missing | 9 | 2 | 22.2% [6.3%, 54.7%] | 18.4% | within CI | n/a (< 10 take-ups) |  |
+| income band | 100k+ | 87 | 33 | 37.9% [28.5%, 48.4%] | 31.9% | within CI | 0.831 [0.736, 0.911] |  |
+| income band | 20-35k | 298 | 53 | 17.8% [13.9%, 22.5%] | 20.0% | within CI | 0.816 [0.750, 0.868] |  |
+| income band | 35-50k | 261 | 64 | 24.5% [19.7%, 30.1%] | 23.0% | within CI | 0.849 [0.793, 0.900] |  |
+| income band | 50-75k | 194 | 48 | 24.7% [19.2%, 31.3%] | 23.7% | within CI | 0.862 [0.805, 0.914] |  |
+| income band | 75-100k | 110 | 29 | 26.4% [19.0%, 35.3%] | 29.2% | within CI | 0.865 [0.782, 0.935] |  |
+| income band | <20k | 206 | 40 | 19.4% [14.6%, 25.4%] | 19.6% | within CI | 0.822 [0.742, 0.892] |  |
+| income band | missing | 9 | 3 | 33.3% [12.1%, 64.6%] | 18.5% | within CI | n/a (< 10 take-ups) |  |
+| region | East Midlands | 51 | 12 | 23.5% [14.0%, 36.8%] | 24.0% | within CI | 0.662 [0.476, 0.834] | real |
+| region | East of England | 71 | 19 | 26.8% [17.9%, 38.1%] | 22.7% | within CI | 0.849 [0.726, 0.943] |  |
+| region | London | 238 | 55 | 23.1% [18.2%, 28.9%] | 22.7% | within CI | 0.821 [0.754, 0.883] |  |
+| region | North East | 55 | 11 | 20.0% [11.6%, 32.4%] | 19.9% | within CI | 0.886 [0.771, 0.976] |  |
+| region | North West | 125 | 25 | 20.0% [13.9%, 27.9%] | 22.5% | within CI | 0.891 [0.812, 0.954] |  |
+| region | Northern Ireland | 28 | 3 | 10.7% [3.7%, 27.2%] | 27.8% | **real gap** | n/a (< 10 take-ups) |  |
+| region | Scotland | 121 | 30 | 24.8% [18.0%, 33.2%] | 23.7% | within CI | 0.868 [0.800, 0.931] |  |
+| region | South East | 135 | 31 | 23.0% [16.7%, 30.7%] | 24.5% | within CI | 0.866 [0.793, 0.933] |  |
+| region | South West | 110 | 34 | 30.9% [23.0%, 40.1%] | 22.6% | **real gap** | 0.894 [0.828, 0.950] |  |
+| region | Wales | 69 | 13 | 18.8% [11.4%, 29.6%] | 21.2% | within CI | 0.826 [0.666, 0.942] |  |
+| region | West Midlands | 85 | 20 | 23.5% [15.8%, 33.6%] | 22.0% | within CI | 0.873 [0.780, 0.952] |  |
+| region | Yorkshire and the Humber | 77 | 17 | 22.1% [14.3%, 32.5%] | 23.8% | within CI | 0.804 [0.685, 0.909] |  |
+
+Calibration gaps that hold up: region Northern Ireland (predicted 27.8%, observed 10.7% [3.7%, 27.2%]); region South West (predicted 22.6%, observed 30.9% [23.0%, 40.1%]).
+AUC flags: region East Midlands (0.662): real.
+
 ## Why LightGBM stays the main model
 
 - On this synthetic data, logistic regression is as good as LightGBM on GP02-GP04 and slightly better on GP01 (paired bootstrap 95% CI for the ROC-AUC gap LightGBM - logreg on GP01: [-0.023, -0.004]; the other three CIs include 0).
@@ -93,6 +226,23 @@ Top features by LightGBM gain share: digital_txn_mean 64%, digital_usage_ord 17%
 ## Transaction categories used in the features
 
 Spend features are built from the categoriser's **predicted** categories (`artifacts/txn_categories_pred.csv`), as in production. Rebuilding the features from the ground-truth labels instead gives an identical feature table and identical validation ROC-AUCs for every model and product, because the categoriser is 100% accurate on the generator's (closed) merchant list. On real data categoriser errors would flow into the spend features; see `txn_classifier.md` for the honest generalisation numbers.
+
+## Output: `artifacts/propensity_scores.csv`
+
+One row per customer x product, for **all** customers and splits (the rules gate decides what can be shown).
+
+| column | meaning |
+|---|---|
+| customer_id, product_id, split | identifiers; split from `splits.csv` |
+| propensity | calibrated probability of take-up in the outcome window (0-1) |
+| propensity_uncalibrated | raw LightGBM probability (for audit) |
+| confidence, agreement, completeness | confidence in [0, 1] and its two components (see `confidence.md`) |
+| reason_codes | JSON list of codes from `contracts/reason_codes.py`, e.g. `["HIGH_FUEL_SPEND"]`; empty = `[]` |
+| data_quality_codes | JSON list of data-quality codes; empty = `[]` |
+| evidence_json | JSON list of `contracts.schema.Evidence` objects; empty = `[]` |
+| model_version | e.g. `gp01-lgbm-v1` |
+
+All three list columns are JSON (never blank), so a plain `pd.read_csv` gives no NaN; parse each with `json.loads`.
 
 ## Limitations
 
