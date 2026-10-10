@@ -1,0 +1,7 @@
+activity,unit,kg_co2e_per_unit,scope_note,source,verified
+petrol_average_biofuel_blend,litre,2.0844,Combustion (scope 1 equivalent); excludes well-to-tank,"UK Government GHG Conversion Factors for Company Reporting (DESNZ), sheet 'Fuels' > Liquid fuels > Petrol (average biofuel blend)",FALSE
+diesel_average_biofuel_blend,litre,2.5121,Combustion; excludes well-to-tank,"UK Government GHG Conversion Factors (DESNZ), sheet 'Fuels' > Liquid fuels > Diesel (average biofuel blend)",FALSE
+natural_gas,kWh (gross CV),0.1829,Combustion; excludes well-to-tank,"UK Government GHG Conversion Factors (DESNZ), sheet 'Fuels' > Gaseous fuels > Natural gas (kWh, gross CV)",FALSE
+uk_grid_electricity_generation,kWh,0.2071,Location-based UK grid average,"UK Government GHG Conversion Factors (DESNZ), sheet 'UK electricity' > Electricity: UK",FALSE
+uk_grid_electricity_td_losses,kWh,0.0183,Transmission and distribution losses,"UK Government GHG Conversion Factors (DESNZ), sheet 'Transmission and distribution' > T&D- UK electricity",FALSE
+paper_primary_production,tonne,919.4,Material use (closed-loop not assumed),"UK Government GHG Conversion Factors (DESNZ), sheet 'Material use' > Paper and board: paper (primary material production)",FALSE

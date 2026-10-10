@@ -1,0 +1,24 @@
+key,value,unit,applies_to,source_or_rationale,verified
+petrol_litres_per_mile,0.101,litre/mile,GP01 baseline,"Equivalent to ~45 UK mpg (4.546 L per UK gallon / 45). Team assumption for an average petrol car; cross-check with DfT/DESNZ average car factors",FALSE
+diesel_litres_per_mile,0.086,litre/mile,GP01 baseline,"Equivalent to ~53 UK mpg. Team assumption; cross-check with DfT/DESNZ",FALSE
+hybrid_litres_per_mile,0.065,litre/mile,GP01 baseline,"Equivalent to ~70 UK mpg. Team assumption",FALSE
+ev_kwh_per_mile,0.30,kWh/mile,GP01 project scenario,"~3.3 miles/kWh, typical mid-size BEV. Team assumption",FALSE
+ev_charging_loss_factor,1.10,multiplier,GP01 project scenario,"10% charging losses. Team assumption",FALSE
+solar_system_size_kwp,4.0,kWp,GP03,"Typical UK domestic system size. Team assumption",FALSE
+solar_self_consumption_share,0.50,fraction,GP03,"Share of generation used in the home (rest exported). Team assumption; avoided emissions counted on all generation displacing grid",FALSE
+solar_yield_London,930,kWh/kWp/year,GP03,"Approximation from PVGIS (EU JRC) for south-facing 35deg roof. Verify",FALSE
+solar_yield_South East,960,kWh/kWp/year,GP03,PVGIS approximation. Verify,FALSE
+solar_yield_South West,1000,kWh/kWp/year,GP03,PVGIS approximation. Verify,FALSE
+solar_yield_East of England,940,kWh/kWp/year,GP03,PVGIS approximation. Verify,FALSE
+solar_yield_West Midlands,880,kWh/kWp/year,GP03,PVGIS approximation. Verify,FALSE
+solar_yield_East Midlands,890,kWh/kWp/year,GP03,PVGIS approximation. Verify,FALSE
+solar_yield_Wales,900,kWh/kWp/year,GP03,PVGIS approximation. Verify,FALSE
+solar_yield_North West,850,kWh/kWp/year,GP03,PVGIS approximation. Verify,FALSE
+solar_yield_Yorkshire and the Humber,850,kWh/kWp/year,GP03,PVGIS approximation. Verify,FALSE
+solar_yield_North East,840,kWh/kWp/year,GP03,PVGIS approximation. Verify,FALSE
+solar_yield_Scotland,800,kWh/kWp/year,GP03,PVGIS approximation. Verify,FALSE
+solar_yield_Northern Ireland,820,kWh/kWp/year,GP03,PVGIS approximation. Verify,FALSE
+green_home_gas_saving_share,0.15,fraction,GP02,"Gas reduction from a typical fabric-efficiency package (insulation + glazing). Team assumption; cite Energy Saving Trust figures if available",FALSE
+green_home_electricity_saving_share,0.05,fraction,GP02,"Electricity reduction from heating controls / efficiency. Team assumption",FALSE
+paper_sheets_per_statement,3,sheets,GP04,"Average pages per mailed statement incl. letter. Team assumption",FALSE
+paper_grams_per_sheet,4.99,g/sheet,GP04,"80 gsm A4 (0.0624 m2 x 80 g/m2)",TRUE
