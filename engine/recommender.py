@@ -2,25 +2,36 @@
 engine.recommender — assemble one CustomerRecommendation per customer (FR5/FR6).
 
 Pipeline per customer:
-  facts -> rules_gate (FR7, never overridden) -> carbon impact -> ML score? ->
-  CustomerRecommendation (frozen contract)
+  facts -> rules_gate (FR7, never overridden) -> ML score (if available) ->
+  carbon impact (ONLY for products not ruled out) -> CustomerRecommendation
 
 Status logic:
-  - gate RULED_OUT        -> Status.RULED_OUT   (codes from gate; no action)
-  - gate passes, no scorer-> Status.INSUFFICIENT_DATA  (cannot claim interest)
-  - gate passes + scorer  -> RECOMMENDED if propensity >= RECOMMEND_THRESHOLD
-                             and confidence >= CONFIDENCE_MIN, else
+  - gate RULED_OUT        -> Status.RULED_OUT (codes from gate; no action;
+                             impact = NOT_APPLICABLE skeletons, not computed)
+  - gate passes, no scorer-> Status.INSUFFICIENT_DATA (cannot claim interest)
+  - gate passes + scorer  -> RECOMMENDED iff propensity >= threshold[pid]
+                             and confidence >= threshold[pid]; else
                              NOT_RECOMMENDED
 
-The scorer is optional and pluggable (P2's models land as a drop-in).
-Carbon impact is computed for ALL four products — deterministic, cheap, and
-useful for audit / LLM context even when a product is ruled out.
+Thresholds: artifacts/thresholds.json (Teja) when present; the 0.5/0.4 constants
+are FALLBACK ONLY — base rates are 5-20%, so 0.5 would recommend almost nobody.
 
-results.db (hour-07:00 handoff to P4 LLM + P5 product):
+Scorer: artifacts/propensity_scores.csv (Nohith, models.propensity). Columns:
+  customer_id, product_id, split, propensity, propensity_uncalibrated,
+  confidence, agreement, completeness, reason_codes, data_quality_codes,
+  evidence_json, model_version
+reason_codes / data_quality_codes / evidence_json are JSON lists (json.loads);
+empty string means [].
+
+results.db (handoff to P4 LLM + P5 product):
   recommendations  one row per customer (full JSON payload)
-  opportunities    one row per customer x product, flattened for SQL queries
+  opportunities    one row per customer x product, flattened incl. split,
+                   region, age, income_band_ord, emissions_status, energy_kwh,
+                   energy_status, paper_sheets, digital_adoption,
+                   expected_emissions_kg_co2e
+  run_meta         one key/value row per run (what produced this db)
 
-Run: python -m engine.recommender --data data/generated_small --limit 50
+Run: python -m engine.recommender --data data/generated
 """
 from __future__ import annotations
 
@@ -30,12 +41,14 @@ import sqlite3
 import sys
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Iterator, Optional
+from typing import Any, Callable, Iterator, Optional
+
+import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import config as C  # noqa: E402
 from contracts.schema import (  # noqa: E402
-    CustomerRecommendation, OpportunityResult, Status,
+    CustomerRecommendation, ImpactEstimate, OpportunityResult, Status,
 )
 from engine.carbon import (  # noqa: E402
     gp01_ev, gp02_green_home, gp03_solar, gp04_paperless,
@@ -43,8 +56,8 @@ from engine.carbon import (  # noqa: E402
 from engine.factors import Factors  # noqa: E402
 from engine.rules_gate import PRODUCTS, gate_all  # noqa: E402
 
-RECOMMEND_THRESHOLD = 0.5   # propensity needed to surface an offer
-CONFIDENCE_MIN = 0.4        # A11: starts here, tune with calibration (07:30-08:00)
+RECOMMEND_THRESHOLD = 0.5   # FALLBACK ONLY — real thresholds from thresholds.json
+CONFIDENCE_MIN = 0.4        # FALLBACK ONLY
 
 CARBON_FN = {"GP01": gp01_ev, "GP02": gp02_green_home,
              "GP03": gp03_solar, "GP04": gp04_paperless}
@@ -54,6 +67,113 @@ ACTION = {
     "GP03": "Explore solar finance",
     "GP04": "Switch to paperless statements",
 }
+# metric skeletons for RULED_OUT products (value stays None)
+NA_METRICS = {
+    "GP01": [("emissions_kg_co2e", "kg CO2e"), ("energy_kwh", "kWh")],
+    "GP02": [("emissions_kg_co2e", "kg CO2e"), ("energy_kwh", "kWh")],
+    "GP03": [("emissions_kg_co2e", "kg CO2e"), ("energy_kwh", "kWh")],
+    "GP04": [("paper_sheets", "sheets"), ("emissions_kg_co2e", "kg CO2e"),
+             ("digital_adoption", "account switched to digital")],
+}
+
+THRESHOLDS_PATH = C.ROOT / "artifacts" / "thresholds.json"
+SCORES_PATH = C.ROOT / "artifacts" / "propensity_scores.csv"
+
+
+# ----------------------------------------------------------------------
+# thresholds + scorer
+# ----------------------------------------------------------------------
+def load_thresholds(path: Path | str | None = None) -> dict[str, tuple[float, float]]:
+    """artifacts/thresholds.json -> {product_id: (min_propensity, min_confidence)}.
+
+    Accepts either per-product dicts ({"GP01": {"propensity": 0.1, ...}}) or a
+    flat fallback ({"propensity": 0.1, "confidence": 0.4}). Missing file or
+    keys -> RECOMMEND_THRESHOLD / CONFIDENCE_MIN defaults.
+    """
+    p = Path(path) if path else THRESHOLDS_PATH
+    raw: dict = {}
+    if p.exists():
+        try:
+            raw = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            raw = {}
+    flat_p = float(raw.get("propensity", RECOMMEND_THRESHOLD))
+    flat_c = float(raw.get("confidence", CONFIDENCE_MIN))
+    out: dict[str, tuple[float, float]] = {}
+    for pid in PRODUCTS:
+        entry = raw.get(pid)
+        if isinstance(entry, dict):
+            out[pid] = (float(entry.get("propensity", flat_p)),
+                        float(entry.get("confidence", flat_c)))
+        else:
+            out[pid] = (flat_p, flat_c)
+    return out
+
+
+def _json_list(v: Any) -> list:
+    """'' / NaN / None -> []; valid JSON list -> list; anything else -> []."""
+    if v is None or (isinstance(v, float) and pd.isna(v)):
+        return []
+    s = str(v).strip()
+    if s == "" or s.lower() == "nan":
+        return []
+    try:
+        parsed = json.loads(s)
+    except (json.JSONDecodeError, ValueError):
+        return []
+    return parsed if isinstance(parsed, list) else []
+
+
+def load_scorer(scores_csv: Path | str | None = None
+                ) -> Optional[Callable[[dict], dict]]:
+    """Build scorer(facts) -> scores from Nohith's propensity_scores.csv.
+
+    Returns None when the file does not exist yet.
+    """
+    p = Path(scores_csv) if scores_csv else SCORES_PATH
+    if not p.exists():
+        return None
+    df = pd.read_csv(p, dtype=str, keep_default_na=False)
+    needed = {"customer_id", "product_id", "propensity", "confidence"}
+    if not needed <= set(df.columns):
+        raise ValueError(f"propensity_scores.csv missing columns: "
+                         f"{sorted(needed - set(df.columns))}")
+    idx: dict[tuple[str, str], pd.Series] = {
+        (r["customer_id"], r["product_id"]): r for _, r in df.iterrows()
+    }
+
+    def scorer(facts: dict) -> dict:
+        cid = str(facts.get("customer_id", ""))
+        out: dict[str, dict] = {}
+        for pid in PRODUCTS:
+            row = idx.get((cid, pid))
+            if row is None:
+                continue
+            try:
+                prop = float(row["propensity"])
+                conf = float(row["confidence"])
+            except (TypeError, ValueError):
+                continue
+            out[pid] = {
+                "propensity": prop,
+                "confidence": conf,
+                "reason_codes": _json_list(row.get("reason_codes")),
+                "data_quality_codes": _json_list(row.get("data_quality_codes")),
+                "evidence": _json_list(row.get("evidence_json")),
+                "model_version": row.get("model_version") or None,
+            }
+        return out
+
+    return scorer
+
+
+def _na_impact(product_id: str, reason: str) -> list[ImpactEstimate]:
+    return [
+        ImpactEstimate(metric=m, value=None, unit=u, status="NOT_APPLICABLE",
+                       formula=f"not calculated: {reason}",
+                       inputs={}, assumptions=[reason])
+        for m, u in NA_METRICS[product_id]
+    ]
 
 
 def recommend_one(facts: dict[str, Any],
@@ -63,19 +183,16 @@ def recommend_one(facts: dict[str, Any],
                   data_cutoff=None,
                   data_timestamps: Optional[dict] = None,
                   generated_at: Optional[datetime] = None,
+                  thresholds: Optional[dict[str, tuple[float, float]]] = None,
                   ) -> CustomerRecommendation:
-    """Assemble the contract object for one customer. Pure given its inputs.
-
-    scores: optional {product_id: dict(propensity, confidence, reason_codes,
-            evidence, model_version)}. None = no model available yet.
-    """
+    """Assemble the contract object for one customer. Pure given its inputs."""
     scores = scores or {}
+    thr = thresholds or {}
     verdicts = gate_all(facts)
     opportunities: list[OpportunityResult] = []
 
     for pid in PRODUCTS:
         v = verdicts[pid]
-        impact = CARBON_FN[pid](facts, factors)
         score = scores.get(pid)
 
         if v.ruled_out:
@@ -85,21 +202,28 @@ def recommend_one(facts: dict[str, Any],
             evidence: list = []
             model_version = None
             action = None
-        elif score is None:
-            status = Status.INSUFFICIENT_DATA
-            propensity = confidence = None
-            reason_codes, evidence, model_version, action = [], [], None, None
+            impact = _na_impact(pid, "ruled out: " + ", ".join(v.rule_out_codes))
+            score_dq: list[str] = []
         else:
-            propensity = float(score["propensity"])
-            confidence = float(score["confidence"])
-            reason_codes = list(score.get("reason_codes", []))
-            evidence = list(score.get("evidence", []))
-            model_version = score.get("model_version")
-            ok = (propensity >= RECOMMEND_THRESHOLD
-                  and confidence >= CONFIDENCE_MIN)
-            status = Status.RECOMMENDED if ok else Status.NOT_RECOMMENDED
-            action = ACTION[pid] if ok else None
+            impact = CARBON_FN[pid](facts, factors)
+            if score is None:
+                status = Status.INSUFFICIENT_DATA
+                propensity = confidence = None
+                reason_codes, evidence, model_version, action = [], [], None, None
+                score_dq = []
+            else:
+                propensity = float(score["propensity"])
+                confidence = float(score["confidence"])
+                reason_codes = list(score.get("reason_codes", []))
+                evidence = list(score.get("evidence", []))
+                model_version = score.get("model_version")
+                score_dq = list(score.get("data_quality_codes", []))
+                min_p, min_c = thr.get(pid, (RECOMMEND_THRESHOLD, CONFIDENCE_MIN))
+                ok = propensity >= min_p and confidence >= min_c
+                status = Status.RECOMMENDED if ok else Status.NOT_RECOMMENDED
+                action = ACTION[pid] if ok else None
 
+        dq = sorted({*v.data_quality_codes, *score_dq})
         opportunities.append(OpportunityResult(
             opportunity=v.opportunity,
             product_id=pid,
@@ -108,7 +232,7 @@ def recommend_one(facts: dict[str, Any],
             confidence=confidence,
             reason_codes=reason_codes,
             rule_out_codes=v.rule_out_codes,
-            data_quality_codes=v.data_quality_codes,
+            data_quality_codes=dq,
             evidence=evidence,
             impact=impact,
             action=action,
@@ -116,29 +240,29 @@ def recommend_one(facts: dict[str, Any],
             needs_human_review=v.needs_human_review,
         ))
 
-    dq = sorted({c for op in opportunities for c in op.data_quality_codes})
+    dq_all = sorted({c for op in opportunities for c in op.data_quality_codes})
     return CustomerRecommendation(
         customer_id=customer_id,
         data_cutoff=data_cutoff or C.CUTOFF_DATE,
         data_timestamps=data_timestamps or {},
         generated_at=generated_at or datetime.now(),
         opportunities=opportunities,
-        customer_data_quality_codes=dq,
+        customer_data_quality_codes=dq_all,
     )
 
 
 def recommend_all(frame, factors: Factors,
-                  scorer=None) -> Iterator[CustomerRecommendation]:
-    """Stream recommendations for every customer in the frame.
-
-    scorer: callable(facts) -> scores dict (see recommend_one), or None.
-    """
+                  scorer: Optional[Callable[[dict], dict]] = None,
+                  thresholds: Optional[dict[str, tuple[float, float]]] = None,
+                  ) -> Iterator[CustomerRecommendation]:
+    """Stream recommendations for every customer in the frame."""
     for cid, facts in frame.iter_facts():
         scores = scorer(facts) if scorer else None
         yield recommend_one(
             facts, factors, scores=scores, customer_id=cid,
             data_cutoff=frame.data_cutoff,
             data_timestamps=frame.data_timestamps,
+            thresholds=thresholds,
         )
 
 
@@ -158,62 +282,108 @@ CREATE TABLE IF NOT EXISTS opportunities (
     product_id        TEXT NOT NULL,
     opportunity       TEXT NOT NULL,
     status            TEXT NOT NULL,
+    split             TEXT,
+    region            TEXT,
+    age               REAL,
+    income_band_ord   REAL,
     propensity        REAL,
     confidence        REAL,
     needs_human_review INTEGER NOT NULL,
     rule_out_codes    TEXT NOT NULL,
     reason_codes      TEXT NOT NULL,
     data_quality_codes TEXT NOT NULL,
-    impact_primary    REAL,
+    emissions_status  TEXT,
+    expected_emissions_kg_co2e REAL,
+    energy_kwh        REAL,
+    energy_status     TEXT,
+    paper_sheets      REAL,
+    digital_adoption  REAL,
     impact_json       TEXT NOT NULL,
     action            TEXT,
     payload           TEXT NOT NULL,
     PRIMARY KEY (customer_id, product_id)
 );
+CREATE TABLE IF NOT EXISTS run_meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 """
 
 
-def _primary_impact(op: OpportunityResult) -> Optional[float]:
-    for e in op.impact:
-        if e.metric == "emissions_kg_co2e" and e.status == "OK":
-            return float(e.value)
-    return None
+def _impact_map(op: OpportunityResult) -> dict[str, ImpactEstimate]:
+    return {e.metric: e for e in op.impact}
+
+
+def _val(e: Optional[ImpactEstimate]) -> Optional[float]:
+    if e is None or e.status != "OK" or e.value is None:
+        return None
+    return float(e.value)
 
 
 def write_results_db(recs: Iterator[CustomerRecommendation],
-                     db_path: Path | str | None = None) -> dict[str, int]:
-    """Write recommendations + opportunities tables. Re-run safe (upsert)."""
+                     db_path: Path | str | None = None,
+                     customer_meta: Optional[dict[str, dict]] = None,
+                     run_meta: Optional[dict[str, Any]] = None) -> dict[str, int]:
+    """Write recommendations + opportunities + run_meta. Re-run safe (replaces)."""
     path = Path(db_path) if db_path else C.ROOT / "artifacts" / "results.db"
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():
         path.unlink()  # clean slate each run: handoff must be self-consistent
+    meta = customer_meta or {}
     con = sqlite3.connect(path)
     try:
         con.executescript(_SCHEMA)
         n_rec = n_opp = 0
+        gen_at = None
+        cutoff = None
         for rec in recs:
+            gen_at = rec.generated_at.isoformat()
+            cutoff = rec.data_cutoff.isoformat()
             con.execute(
                 "INSERT OR REPLACE INTO recommendations VALUES (?,?,?,?,?)",
-                (rec.customer_id, rec.data_cutoff.isoformat(),
-                 rec.generated_at.isoformat(),
+                (rec.customer_id, cutoff, gen_at,
                  json.dumps({k: (v.isoformat() if v else None)
                              for k, v in rec.data_timestamps.items()}),
                  rec.model_dump_json()))
+            m = meta.get(rec.customer_id, {})
             for op in rec.opportunities:
+                im = _impact_map(op)
+                em = im.get("emissions_kg_co2e")
+                en = im.get("energy_kwh")
+                sh = im.get("paper_sheets")
+                da = im.get("digital_adoption")
                 con.execute(
                     "INSERT OR REPLACE INTO opportunities VALUES "
-                    "(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (rec.customer_id, op.product_id, op.opportunity.value,
-                     op.status.value, op.propensity, op.confidence,
+                     op.status.value,
+                     m.get("split"), m.get("region"), m.get("age"),
+                     m.get("income_band_ord"),
+                     op.propensity, op.confidence,
                      int(op.needs_human_review),
                      json.dumps(op.rule_out_codes),
                      json.dumps(op.reason_codes),
                      json.dumps(op.data_quality_codes),
-                     _primary_impact(op),
+                     em.status if em else None,
+                     _val(em),
+                     _val(en),
+                     en.status if en else None,
+                     _val(sh),
+                     _val(da),
                      json.dumps([e.model_dump(mode="json") for e in op.impact]),
                      op.action, op.model_dump_json()))
                 n_opp += 1
             n_rec += 1
+        con.commit()
+
+        rm = dict(run_meta or {})
+        rm.setdefault("generated_at", gen_at)
+        rm.setdefault("data_cutoff", cutoff)
+        rm["n_customers"] = str(n_rec)
+        rm["n_opportunities"] = str(n_opp)
+        con.executemany(
+            "INSERT OR REPLACE INTO run_meta VALUES (?,?)",
+            [(k, "" if v is None else str(v)) for k, v in rm.items()])
         con.commit()
     finally:
         con.close()
@@ -240,51 +410,87 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--data", type=Path, default=C.GENERATED_DIR,
                     help="generated data dir (default: data/generated)")
-    ap.add_argument("--features", type=Path, default=None,
-                    help="features.csv path (default: artifacts/features.csv "
-                         "if present, else engine.standins)")
+    ap.add_argument("--features", type=Path,
+                    default=C.ROOT / "artifacts" / "features.csv",
+                    help="features.csv from pipeline.features / features_standin")
+    ap.add_argument("--scores", type=Path, default=SCORES_PATH)
+    ap.add_argument("--thresholds", type=Path, default=THRESHOLDS_PATH)
     ap.add_argument("--limit", type=int, default=0,
                     help="only first N customers (0 = all)")
     ap.add_argument("--db", type=Path, default=C.ROOT / "artifacts" / "results.db")
     args = ap.parse_args()
 
+    if not args.features.exists():
+        sys.exit(f"features.csv not found: {args.features}\n"
+                 f"Produce it first:\n"
+                 f"  python -m models.txn_classifier --data {args.data}\n"
+                 f"  python -m models.features_standin --data {args.data}")
+
     from engine.inputs import load_features
-    frame = None
-    if args.features and args.features.exists():
-        frame = load_features(args.features, data_dir=args.data)
-    elif (C.ROOT / "artifacts" / "features.csv").exists():
-        frame = load_features(data_dir=args.data)
-    else:
-        from engine.standins import build_frame
-        print("features.csv not found — using engine.standins (dev fallback)")
-        frame = build_frame(data_dir=args.data)
+    frame = load_features(args.features, data_dir=args.data)
+    print(f"features: {len(frame)} customers from {args.features}")
+
+    splits_path = args.data / "splits.csv"
+    splits: dict[str, str] = {}
+    if splits_path.exists():
+        sdf = pd.read_csv(splits_path, dtype=str)
+        splits = dict(zip(sdf["customer_id"], sdf["split"]))
+    customer_meta: dict[str, dict] = {}
+    for cid, facts in frame.iter_facts():
+        customer_meta[cid] = {
+            "split": splits.get(cid),
+            "region": facts.get("region"),
+            "age": None if pd.isna(facts.get("age")) else float(facts["age"]),
+            "income_band_ord": (None if pd.isna(facts.get("income_band_ord"))
+                                else float(facts["income_band_ord"])),
+        }
 
     factors = Factors.load()
+    thresholds = load_thresholds(args.thresholds)
+    src_txt = ", ".join(f"{p}={v[0]:.3g}/{v[1]:.3g}" for p, v in
+                        sorted(thresholds.items()))
+    print(f"thresholds (propensity/confidence): {src_txt or 'FALLBACK 0.5/0.4'}")
+    scorer = load_scorer(args.scores)
+    print(f"scorer: {'loaded ' + str(args.scores) if scorer else 'none '
+                                                               '(INSUFFICIENT_DATA for gate-passing)'}")
     gen_at = datetime.now()
 
     def _stream() -> Iterator[CustomerRecommendation]:
-        for i, rec in enumerate(recommend_all(frame, factors)):
+        for i, rec in enumerate(recommend_all(frame, factors, scorer=scorer,
+                                              thresholds=thresholds)):
             if args.limit and i >= args.limit:
                 break
             yield rec
 
-    stats = write_results_db(_stream(), args.db)
+    run_meta = {
+        "generated_at": gen_at.isoformat(),
+        "data_dir": str(args.data),
+        "features_source": str(args.features),
+        "propensity_scores_source": (str(args.scores) if scorer else None),
+        "thresholds_source": (str(args.thresholds)
+                              if args.thresholds.exists() else "fallback"),
+        "thresholds_json": json.dumps({k: list(v) for k, v in thresholds.items()}),
+        "data_timestamps_json": json.dumps(
+            {k: (v.isoformat() if v else None)
+             for k, v in frame.data_timestamps.items()}),
+    }
+    stats = write_results_db(_stream(), args.db,
+                             customer_meta=customer_meta, run_meta=run_meta)
     print(f"results.db written: {stats['customers']} customers, "
           f"{stats['opportunities']} opportunity rows -> {stats['db']}")
 
-    # summary from the db
     con = sqlite3.connect(args.db)
     try:
         rows = con.execute(
             "SELECT product_id, status, COUNT(*), "
             "ROUND(AVG(COALESCE(propensity,-1)),3), "
-            "SUM(impact_primary) FROM opportunities "
-            "GROUP BY product_id, status ORDER BY product_id, status").fetchall()
+            "ROUND(SUM(COALESCE(expected_emissions_kg_co2e,0)),1) "
+            "FROM opportunities GROUP BY product_id, status "
+            "ORDER BY product_id, status").fetchall()
         print(f"{'product':8s} {'status':18s} {'n':>6s} {'avg_prop':>9s} "
               f"{'sum_kg':>12s}")
         for pid, st, n, p, kg in rows:
-            print(f"{pid:8s} {st:18s} {n:6d} {p:9.3f} "
-                  f"{(kg or 0):12.1f}")
+            print(f"{pid:8s} {st:18s} {n:6d} {p:9.3f} {kg:12.1f}")
     finally:
         con.close()
 

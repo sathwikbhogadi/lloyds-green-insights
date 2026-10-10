@@ -1,16 +1,20 @@
 """
 tests/test_engine_recommender.py — assembly + results.db handoff.
 
-Status logic is pinned: RULED_OUT beats everything; no scorer -> the gate
-passes but the product is INSUFFICIENT_DATA (we never invent interest);
-scorer -> RECOMMENDED only above BOTH thresholds. The db round-trips through
-the frozen contract.
+Status logic is pinned: RULED_OUT beats everything and its impact is a
+NOT_APPLICABLE skeleton (never computed); no scorer -> the gate passes but
+the product is INSUFFICIENT_DATA; scorer -> RECOMMENDED only above BOTH
+thresholds from thresholds.json (0.5/0.4 fallback only). Scorer CSV wires
+json.loads of reason_codes / data_quality_codes / evidence_json. The db
+round-trips through the frozen contract and carries the agreed P5 columns.
 """
+import json
 import sqlite3
 import sys
 from datetime import date, datetime
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -20,8 +24,9 @@ from contracts.schema import (  # noqa: E402
 )
 from engine.factors import AsRow, EmRow, Factors  # noqa: E402
 from engine.recommender import (  # noqa: E402
-    CONFIDENCE_MIN, RECOMMEND_THRESHOLD, load_recommender_db,
-    recommend_all, recommend_one, write_results_db,
+    CONFIDENCE_MIN, RECOMMEND_THRESHOLD, _json_list, load_recommender_db,
+    load_scorer, load_thresholds, recommend_all, recommend_one,
+    write_results_db,
 )
 
 TEST_F = Factors(
@@ -62,6 +67,7 @@ def facts(**over):
         "paper_statements_last_month": 2.0, "paper_statements_12m": 24.0,
         "elec_kwh_12m": 3000.0, "gas_kwh_12m": 12000.0,
         "energy_months_observed": 12, "region": "London",
+        "age": 44.0, "income_band_ord": 3.0,
         "flag_missing_energy": 0, "flag_missing_mileage": 0,
         "flag_missing_pref": 0, "flag_thin_history": 0,
         "flag_missing_demographics": 0,
@@ -73,6 +79,7 @@ def facts(**over):
 def score(prop=0.8, conf=0.8):
     return {p: {"propensity": prop, "confidence": conf,
                 "reason_codes": ["HIGH_FUEL_SPEND"],
+                "data_quality_codes": [],
                 "evidence": [], "model_version": "test-v1"}
             for p in ("GP01", "GP02", "GP03", "GP04")}
 
@@ -90,12 +97,146 @@ class TestNoScorer:
             assert o.propensity is None and o.action is None
 
     def test_ruled_out_beats_missing_model(self):
-        rec = recommend_one(facts(has_solar_pv=1), TEST_F,
-                            customer_id="C1")
+        rec = recommend_one(facts(has_solar_pv=1), TEST_F, customer_id="C1")
         o = ops(rec)["GP03"]
         assert o.status == Status.RULED_OUT
         assert o.rule_out_codes == ["EXISTING_SOLAR"]
         assert o.action is None
+
+
+class TestRuledOutImpact:
+    def test_impact_is_not_applicable_not_computed(self):
+        rec = recommend_one(facts(has_solar_pv=1), TEST_F, scores=score(),
+                            customer_id="C1")
+        o = ops(rec)["GP03"]
+        assert o.status == Status.RULED_OUT
+        assert len(o.impact) == 2  # emissions + energy skeletons
+        for e in o.impact:
+            assert e.status == "NOT_APPLICABLE"
+            assert e.value is None
+            assert "EXISTING_SOLAR" in e.assumptions[0]
+
+    def test_non_ruled_out_products_still_computed(self):
+        rec = recommend_one(facts(has_solar_pv=1), TEST_F, scores=score(),
+                            customer_id="C1")
+        em = [e for e in ops(rec)["GP01"].impact
+              if e.metric == "emissions_kg_co2e"][0]
+        assert em.status == "OK"
+        assert em.value is not None
+
+    def test_gp04_paperless_impact_na(self):
+        rec = recommend_one(facts(paper_statements_last_month=0.0), TEST_F,
+                            customer_id="C1")
+        o = ops(rec)["GP04"]
+        assert o.status == Status.RULED_OUT
+        assert {e.metric for e in o.impact} == {
+            "paper_sheets", "emissions_kg_co2e", "digital_adoption"}
+        assert all(e.status == "NOT_APPLICABLE" for e in o.impact)
+
+
+class TestThresholds:
+    def test_fallback_defaults(self, tmp_path):
+        t = load_thresholds(tmp_path / "nope.json")
+        for pid in ("GP01", "GP02", "GP03", "GP04"):
+            assert t[pid] == (RECOMMEND_THRESHOLD, CONFIDENCE_MIN)
+
+    def test_flat_json(self, tmp_path):
+        p = tmp_path / "thresholds.json"
+        p.write_text(json.dumps({"propensity": 0.08, "confidence": 0.35}))
+        t = load_thresholds(p)
+        assert t["GP01"] == (0.08, 0.35)
+
+    def test_per_product_json(self, tmp_path):
+        p = tmp_path / "thresholds.json"
+        p.write_text(json.dumps({
+            "propensity": 0.5, "confidence": 0.4,
+            "GP01": {"propensity": 0.07, "confidence": 0.3},
+            "GP04": {"propensity": 0.2},
+        }))
+        t = load_thresholds(p)
+        assert t["GP01"] == (0.07, 0.3)
+        assert t["GP04"] == (0.2, 0.4)   # falls back to flat confidence
+        assert t["GP02"] == (0.5, 0.4)   # flat fallback
+
+    def test_broken_json_falls_back(self, tmp_path):
+        p = tmp_path / "thresholds.json"
+        p.write_text("{not json")
+        t = load_thresholds(p)
+        assert t["GP01"] == (RECOMMEND_THRESHOLD, CONFIDENCE_MIN)
+
+    def test_low_base_rate_threshold_recommends(self):
+        # base rates are 5-20%: 0.08 must be enough when thresholds say so
+        rec = recommend_one(facts(), TEST_F, scores=score(0.10, 0.6),
+                            customer_id="C1",
+                            thresholds={"GP01": (0.08, 0.35)})
+        assert ops(rec)["GP01"].status == Status.RECOMMENDED
+        # same numbers against fallback 0.5 would NOT recommend
+        rec2 = recommend_one(facts(), TEST_F, scores=score(0.10, 0.6),
+                             customer_id="C1")
+        assert ops(rec2)["GP01"].status == Status.NOT_RECOMMENDED
+
+
+class TestScorerCsv:
+    def _csv(self, tmp_path, rows):
+        p = tmp_path / "propensity_scores.csv"
+        pd.DataFrame(rows).to_csv(p, index=False)
+        return p
+
+    def test_load_and_parse_json_lists(self, tmp_path):
+        p = self._csv(tmp_path, [{
+            "customer_id": "C1", "product_id": "GP01", "split": "train",
+            "propensity": 0.77, "propensity_uncalibrated": 0.81,
+            "confidence": 0.66, "agreement": "", "completeness": "",
+            "reason_codes": json.dumps(["HIGH_FUEL_SPEND", "EXISTING_VEHICLE"]),
+            "data_quality_codes": json.dumps(["MISSING_MILEAGE"]),
+            "evidence_json": json.dumps([{"code": "HIGH_FUEL_SPEND",
+                                          "feature": "spend_fuel_12m",
+                                          "value": 1800.0}]),
+            "model_version": "gp01-lgbm-v0",
+        }])
+        scorer = load_scorer(p)
+        s = scorer(facts())["GP01"]
+        assert s["propensity"] == pytest.approx(0.77)
+        assert s["reason_codes"] == ["HIGH_FUEL_SPEND", "EXISTING_VEHICLE"]
+        assert s["data_quality_codes"] == ["MISSING_MILEAGE"]
+        assert s["evidence"][0]["feature"] == "spend_fuel_12m"
+        assert s["model_version"] == "gp01-lgbm-v0"
+
+    def test_empty_strings_mean_no_codes(self, tmp_path):
+        p = self._csv(tmp_path, [{
+            "customer_id": "C1", "product_id": "GP01", "split": "train",
+            "propensity": 0.5, "confidence": 0.5, "reason_codes": "",
+            "data_quality_codes": "", "evidence_json": "[]",
+            "model_version": "v0",
+        }])
+        s = load_scorer(p)(facts())["GP01"]
+        assert s["reason_codes"] == []
+        assert s["data_quality_codes"] == []
+        assert s["evidence"] == []
+
+    def test_missing_file_returns_none(self, tmp_path):
+        assert load_scorer(tmp_path / "nope.csv") is None
+
+    def test_score_dq_merged_into_opportunity(self, tmp_path):
+        p = self._csv(tmp_path, [{
+            "customer_id": "C1", "product_id": "GP01", "split": "val",
+            "propensity": 0.9, "confidence": 0.9,
+            "reason_codes": "[]",
+            "data_quality_codes": json.dumps(["MISSING_ENERGY_DATA"]),
+            "evidence_json": "[]", "model_version": "v0",
+        }])
+        rec = recommend_one(facts(), TEST_F,
+                            scores=load_scorer(p)(facts()),
+                            customer_id="C1")
+        assert "MISSING_ENERGY_DATA" in ops(rec)["GP01"].data_quality_codes
+
+    def test_json_list_helper(self):
+        assert _json_list("") == []
+        assert _json_list(None) == []
+        assert _json_list(float("nan")) == []
+        assert _json_list('["A"]') == ["A"]
+        assert _json_list("{bad") == []
+        assert _json_list('"scalar"') == []
 
 
 class TestWithScorer:
@@ -129,9 +270,7 @@ class TestWithScorer:
         rec = recommend_one(facts(fuel_type="electric",
                                   flag_conflict_ev_fuel=1),
                             TEST_F, scores=score(), customer_id="C1")
-        o = ops(rec)["GP01"]
-        assert o.needs_human_review
-        assert o.status == Status.NOT_RECOMMENDED or o.status == Status.RECOMMENDED
+        assert ops(rec)["GP01"].needs_human_review
 
 
 class TestAssembly:
@@ -152,14 +291,7 @@ class TestAssembly:
         assert rec.data_cutoff == date(2026, 3, 31)
         assert rec.data_timestamps == TS
         assert rec.generated_at == datetime(2026, 10, 10, 7, 0, 0)
-        assert rec.eligibility_note  # frozen disclaimer present
-
-    def test_impact_attached_even_for_ruled_out(self):
-        rec = recommend_one(facts(has_solar_pv=1), TEST_F, customer_id="C1")
-        o = ops(rec)["GP03"]
-        assert o.status == Status.RULED_OUT
-        assert any(e.metric == "emissions_kg_co2e" and e.status == "OK"
-                   for e in o.impact)
+        assert rec.eligibility_note
 
     def test_dq_codes_unioned_at_customer_level(self):
         rec = recommend_one(facts(flag_missing_mileage=1, flag_missing_pref=1),
@@ -172,10 +304,15 @@ class TestAssembly:
                             customer_id="C1")
         o = ops(rec)["GP02"]
         assert o.status == Status.RULED_OUT
-        assert o.propensity is None  # gate runs before scoring
+        assert o.propensity is None
 
 
 class TestResultsDb:
+    META = {"C1": {"split": "train", "region": "London", "age": 44.0,
+                   "income_band_ord": 3.0},
+            "C2": {"split": "val", "region": "Wales", "age": None,
+                   "income_band_ord": None}}
+
     def _recs(self):
         f1 = facts()
         f2 = facts(fuel_type="electric", has_solar_pv=1)
@@ -192,23 +329,79 @@ class TestResultsDb:
         rec = load_recommender_db(db)
         assert isinstance(rec, CustomerRecommendation)
 
-    def test_tables_and_rows(self, tmp_path):
+    def test_agreed_columns_present(self, tmp_path):
         db = tmp_path / "results.db"
-        write_results_db(self._recs(), db)
+        write_results_db(self._recs(), db, customer_meta=self.META,
+                         run_meta={"feature_source": "test"})
         con = sqlite3.connect(db)
         try:
-            n_rec = con.execute("SELECT COUNT(*) FROM recommendations").fetchone()[0]
-            n_opp = con.execute("SELECT COUNT(*) FROM opportunities").fetchone()[0]
-            # C2 solar owner: GP03 ruled out in the flattened table
+            cols = [r[1] for r in con.execute("PRAGMA table_info(opportunities)")]
             row = con.execute(
-                "SELECT status, rule_out_codes, impact_primary FROM opportunities "
+                "SELECT split, region, age, income_band_ord, emissions_status, "
+                "expected_emissions_kg_co2e, energy_kwh, energy_status, "
+                "paper_sheets, digital_adoption "
+                "FROM opportunities WHERE customer_id='C1' AND product_id='GP01'"
+            ).fetchone()
+            c2 = con.execute(
+                "SELECT region, age FROM opportunities WHERE customer_id='C2'"
+            ).fetchone()
+        finally:
+            con.close()
+        for col in ("split", "region", "age", "income_band_ord",
+                    "emissions_status", "expected_emissions_kg_co2e",
+                    "energy_kwh", "energy_status", "paper_sheets",
+                    "digital_adoption"):
+            assert col in cols
+        assert row[0] == "train" and row[1] == "London"
+        assert row[2] == 44.0 and row[3] == 3.0
+        assert row[4] == "OK"
+        assert row[5] == pytest.approx(1620.715, rel=1e-6)
+        assert row[6] == pytest.approx(3300.0, rel=1e-9)
+        assert row[7] == "OK"
+        assert row[8] is None and row[9] is None  # paper/digital only GP04
+        assert c2[0] == "Wales" and c2[1] is None
+
+    def test_ruled_out_rows_have_null_metrics(self, tmp_path):
+        db = tmp_path / "results.db"
+        write_results_db(self._recs(), db, customer_meta=self.META)
+        con = sqlite3.connect(db)
+        try:
+            row = con.execute(
+                "SELECT emissions_status, expected_emissions_kg_co2e, "
+                "energy_kwh, energy_status FROM opportunities "
                 "WHERE customer_id='C2' AND product_id='GP03'").fetchone()
         finally:
             con.close()
-        assert n_rec == 2 and n_opp == 8
-        assert row[0] == "RULED_OUT"
-        assert "EXISTING_SOLAR" in row[1]
-        assert row[2] is not None  # impact still auditable
+        assert row == ("NOT_APPLICABLE", None, None, "NOT_APPLICABLE")
+
+    def test_gp04_metric_columns(self, tmp_path):
+        db = tmp_path / "results.db"
+        write_results_db(self._recs(), db, customer_meta=self.META)
+        con = sqlite3.connect(db)
+        try:
+            row = con.execute(
+                "SELECT paper_sheets, digital_adoption FROM opportunities "
+                "WHERE customer_id='C1' AND product_id='GP04'").fetchone()
+        finally:
+            con.close()
+        assert row[0] == pytest.approx(72.0, rel=1e-9)
+        assert row[1] == pytest.approx(1.0, rel=1e-9)
+
+    def test_run_meta_written(self, tmp_path):
+        db = tmp_path / "results.db"
+        write_results_db(self._recs(), db,
+                         run_meta={"feature_source": "unit-test",
+                                   "thresholds_json": "{}"})
+        con = sqlite3.connect(db)
+        try:
+            meta = dict(con.execute("SELECT key, value FROM run_meta"))
+        finally:
+            con.close()
+        assert meta["feature_source"] == "unit-test"
+        assert meta["n_customers"] == "2"
+        assert meta["n_opportunities"] == "8"
+        assert meta["generated_at"]
+        assert meta["data_cutoff"]
 
     def test_rerun_replaces(self, tmp_path):
         db = tmp_path / "results.db"
