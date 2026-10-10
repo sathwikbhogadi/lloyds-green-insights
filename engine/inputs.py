@@ -156,9 +156,9 @@ def load_features(path: Path | str | None = None,
     if not p.exists():
         raise FileNotFoundError(
             f"feature table not found: {p}\n"
-            f"Produce it with `python -m pipeline.features` (P1) or "
-            f"`python -m models.features_standin` (P2), or use "
-            f"engine.standins.build_frame() as a last-resort dev fallback.")
+            f"Produce it with `python -m pipeline.features` (P1/Danny), or "
+            f"use engine.standins.build_frame() as a last-resort dev "
+            f"fallback.")
     p = p.resolve()
     mtime = p.stat().st_mtime
     key = (str(p), mtime)

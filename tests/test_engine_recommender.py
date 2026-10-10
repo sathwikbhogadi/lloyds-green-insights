@@ -175,11 +175,19 @@ class TestThresholds:
         t = load_thresholds(p)
         assert t["GP01"] == (0.08, CONFIDENCE_MIN)
 
-    def test_broken_json_falls_back(self, tmp_path):
+    def test_broken_json_falls_back(self, tmp_path, capsys):
         p = tmp_path / "thresholds.json"
         p.write_text("{not json")
         t = load_thresholds(p)
         assert t["GP01"] == (RECOMMEND_THRESHOLD, CONFIDENCE_MIN)
+        err = capsys.readouterr().err
+        assert "WARNING" in err and "UNREADABLE" in err
+
+    def test_missing_file_warns_loudly(self, tmp_path, capsys):
+        t = load_thresholds(tmp_path / "nope.json")
+        assert t["GP01"] == (RECOMMEND_THRESHOLD, CONFIDENCE_MIN)
+        err = capsys.readouterr().err
+        assert "WARNING" in err and "MISSING" in err
 
     def test_low_base_rate_threshold_recommends(self):
         # base rates are 5-20%: 0.08 must be enough when thresholds say so
@@ -359,7 +367,7 @@ class TestResultsDb:
             cols = [r[1] for r in con.execute("PRAGMA table_info(opportunities)")]
             row = con.execute(
                 "SELECT split, region, age, income_band_ord, emissions_status, "
-                "expected_emissions_kg_co2e, emissions_kg_co2e, "
+                "emissions_kg_co2e, "
                 "expected_kg_co2e_weighted, energy_kwh, energy_status, "
                 "paper_sheets, digital_adoption "
                 "FROM opportunities WHERE customer_id='C1' AND product_id='GP01'"
@@ -369,8 +377,11 @@ class TestResultsDb:
             ).fetchone()
         finally:
             con.close()
+        # expected_emissions_kg_co2e removed: duplicate of emissions_kg_co2e.
+        # P5 headline metric is expected_kg_co2e_weighted (propensity x kg).
+        assert "expected_emissions_kg_co2e" not in cols
         for col in ("split", "region", "age", "income_band_ord",
-                    "emissions_status", "expected_emissions_kg_co2e",
+                    "emissions_status",
                     "emissions_kg_co2e", "expected_kg_co2e_weighted",
                     "energy_kwh", "energy_status", "paper_sheets",
                     "digital_adoption"):
@@ -379,11 +390,10 @@ class TestResultsDb:
         assert row[2] == 44.0 and row[3] == 3.0
         assert row[4] == "OK"
         assert row[5] == pytest.approx(1620.715, rel=1e-6)
-        assert row[6] == pytest.approx(1620.715, rel=1e-6)  # plain alias
-        assert row[7] == pytest.approx(0.8 * 1620.715, rel=1e-6)  # prop x kg
-        assert row[8] == pytest.approx(3300.0, rel=1e-9)
-        assert row[9] == "OK"
-        assert row[10] is None and row[11] is None  # paper/digital only GP04
+        assert row[6] == pytest.approx(0.8 * 1620.715, rel=1e-6)  # prop x kg
+        assert row[7] == pytest.approx(3300.0, rel=1e-9)
+        assert row[8] == "OK"
+        assert row[9] is None and row[10] is None  # paper/digital only GP04
         assert c2[0] == "Wales" and c2[1] is None
 
     def test_ruled_out_rows_have_null_metrics(self, tmp_path):
@@ -392,12 +402,39 @@ class TestResultsDb:
         con = sqlite3.connect(db)
         try:
             row = con.execute(
-                "SELECT emissions_status, expected_emissions_kg_co2e, "
+                "SELECT emissions_status, emissions_kg_co2e, "
                 "energy_kwh, energy_status FROM opportunities "
                 "WHERE customer_id='C2' AND product_id='GP03'").fetchone()
         finally:
             con.close()
         assert row == ("NOT_APPLICABLE", None, None, "NOT_APPLICABLE")
+
+    def test_review_flag_never_carries_action(self, tmp_path):
+        # invariant: needs_human_review=1 => action IS NULL, always.
+        # Build a CONFLICT_EV_WITH_FUEL_SPEND customer (gate sets review)
+        # with high scores so GP01 would otherwise carry an action.
+        f_conflict = facts(fuel_type="electric", flag_conflict_ev_fuel=1,
+                           annual_mileage=15000)
+        rec = recommend_one(f_conflict, TEST_F, scores=score(0.9, 0.9),
+                            customer_id="CX")
+        gp01 = ops(rec)["GP01"]
+        assert gp01.needs_human_review
+        assert gp01.status == Status.RECOMMENDED  # score alone would offer
+        assert gp01.action is None                # ...but review blocks it
+        db = tmp_path / "results.db"
+        write_results_db(iter([rec]), db)
+        con = sqlite3.connect(db)
+        try:
+            row = con.execute(
+                "SELECT status, needs_human_review, action FROM opportunities "
+                "WHERE customer_id='CX' AND product_id='GP01'").fetchone()
+            violations = con.execute(
+                "SELECT COUNT(*) FROM opportunities "
+                "WHERE needs_human_review=1 AND action IS NOT NULL").fetchone()
+        finally:
+            con.close()
+        assert violations[0] == 0
+        assert row == ("RECOMMENDED", 1, None)
 
     def test_gp04_metric_columns(self, tmp_path):
         db = tmp_path / "results.db"
