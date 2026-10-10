@@ -49,7 +49,58 @@ def _fmt_number(value: float, unit: str) -> str:
         return f"{value:,.1f}"
 
 
-def _impact_display(impact: ImpactEstimate) -> str:
+# energy_kwh means something different per product, so it is never described generically as "saved".
+ENERGY_PHRASE = {
+    "GP01": "kWh of electricity needed to charge the EV",
+    "GP02": "kWh of energy saved",
+    "GP03": "kWh of solar electricity generated and used at home",
+}
+ENERGY_METHOD = {
+    "GP01": "Electricity needed is estimated from your annual mileage and a typical EV's kWh per mile.",
+    "GP02": "Energy saved is estimated from typical savings for home energy upgrades applied to your energy use.",
+    "GP03": "Solar electricity is estimated from a typical system size, your region's solar yield and how much "
+            "of it a home typically uses.",
+}
+EMISSIONS_METHOD = {
+    "GP01": "Estimated by comparing your current fuel emissions with EV charging emissions, using UK government "
+            "(DESNZ) emission factors.",
+    "GP02": "Estimated from potential reductions in gas and electricity use from home energy upgrades, using UK "
+            "government (DESNZ) emission factors.",
+    "GP03": "Estimated from your roof's expected solar generation displacing grid electricity, using UK government "
+            "(DESNZ) emission factors and PVGIS solar yield data.",
+    "GP04": "Estimated from the paper no longer printed, using a UK government (DESNZ) factor for paper.",
+}
+# Plain-English names for evidence features (never show raw column names to customers).
+FEATURE_LABELS = {
+    "spend_fuel_12m": "fuel spending", "annual_mileage": "annual mileage", "vehicle_age": "vehicle age",
+    "elec_kwh_12m": "electricity use", "gas_kwh_12m": "gas use", "energy_spend_12m": "energy spending",
+    "spend_home_improvement_12m": "home improvement spending", "digital_txn_mean": "online and mobile banking use",
+    "branch_visits_mean": "branch visits", "paper_statements_last_month": "paper statements last month",
+    "months_observed": "months of transaction history",
+}
+SHORT_NAMES = {
+    Opportunity.EV_FINANCE: "EV finance", Opportunity.GREEN_HOME: "a green home loan",
+    Opportunity.SOLAR_FINANCE: "solar finance", Opportunity.PAPERLESS: "paperless banking",
+}
+
+
+def feature_label(feature: str) -> str:
+    return FEATURE_LABELS.get(feature, feature.replace("_12m", "").replace("_", " "))
+
+
+def value_with_unit(value: float, unit: str) -> str:
+    """'£4,440 per year', '30,000 miles per year', '4,950 kWh per year', '12 transactions per month'."""
+    base, _, per = unit.partition("/")
+    if base == "GBP":
+        text = f"£{round(value):,}"
+    elif base in ("miles", "kWh"):
+        text = f"{round(value):,} {base}"
+    else:
+        text = f"{_fmt_number(value, base)} {base}"
+    return f"{text} per {per}" if per else text
+
+
+def _impact_display(impact: ImpactEstimate, product_id: Optional[str] = None) -> str:
     """Turn one ImpactEstimate into a customer-friendly display string."""
     if impact.status == "INSUFFICIENT_DATA":
         # Name the missing inputs
@@ -70,7 +121,7 @@ def _impact_display(impact: ImpactEstimate) -> str:
     if impact.metric == "emissions_kg_co2e":
         return f"About {formatted} kg CO2e avoided {impact.horizon} (estimate)"
     elif impact.metric == "energy_kwh":
-        return f"About {formatted} kWh saved {impact.horizon} (estimate)"
+        return f"About {formatted} {ENERGY_PHRASE.get(product_id, 'kWh')} {impact.horizon} (estimate)"
     elif impact.metric == "paper_sheets":
         return f"About {formatted} paper sheets avoided {impact.horizon} (estimate)"
     elif impact.metric == "digital_adoption":
@@ -79,11 +130,13 @@ def _impact_display(impact: ImpactEstimate) -> str:
         return f"About {formatted} {impact.unit} {impact.horizon} (estimate)"
 
 
-def _method_sentence(impact: ImpactEstimate) -> Optional[str]:
+def _method_sentence(impact: ImpactEstimate, product_id: Optional[str] = None) -> Optional[str]:
     """Build the method sentence from an ImpactEstimate."""
     if impact.status != "OK":
         return None
 
+    if impact.metric == "emissions_kg_co2e" and product_id in EMISSIONS_METHOD:
+        return EMISSIONS_METHOD[product_id]
     if impact.metric == "emissions_kg_co2e":
         if "petrol" in impact.formula.lower() or "diesel" in impact.formula.lower() or "fuel" in impact.formula.lower():
             return (
@@ -107,7 +160,7 @@ def _method_sentence(impact: ImpactEstimate) -> Optional[str]:
             )
 
     elif impact.metric == "energy_kwh":
-        return "Estimated from expected changes in energy consumption."
+        return ENERGY_METHOD.get(product_id, "Estimated from expected changes in energy consumption.")
 
     elif impact.metric == "paper_sheets":
         return (
@@ -127,8 +180,8 @@ def _evidence_sentences(opp: OpportunityResult) -> list[str]:
     for ev in opp.evidence:
         code_text = describe(ev.code)
         parts = [code_text]
-        if ev.value is not None and ev.unit:
-            parts.append(f"({_fmt_number(ev.value, ev.unit)} {ev.unit})")
+        if isinstance(ev.value, (int, float)) and ev.unit:
+            parts.append(f"({value_with_unit(ev.value, ev.unit)})")
         if ev.comparison:
             parts.append(f"— {ev.comparison}")
         sentences.append(" ".join(parts))
@@ -169,8 +222,8 @@ def build_facts(rec: CustomerRecommendation) -> str:
         impact_displays = []
         method_notes = []
         for imp in opp.impact:
-            impact_displays.append(_impact_display(imp))
-            mn = _method_sentence(imp)
+            impact_displays.append(_impact_display(imp, opp.product_id))
+            mn = _method_sentence(imp, opp.product_id)
             if mn:
                 method_notes.append(mn)
 
@@ -217,7 +270,9 @@ def extract_facts_numbers(facts_text: str) -> set[str]:
     """
     import re
     # Match numbers that may have commas, decimals, £ prefix
-    raw = re.findall(r"£?[\d,]+\.?\d*", facts_text)
+    # a decimal point counts only when digits follow it, so a full stop ending a sentence
+    # ("... about £3,200.") is not read as part of the number
+    raw = re.findall(r"£?\d[\d,]*(?:\.\d+)?", facts_text)
     cleaned = set()
     for r in raw:
         s = r.replace("£", "").replace(",", "")

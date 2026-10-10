@@ -116,3 +116,11 @@ def test_business_segments(client):
         assert client.get("/business/segments", params={"product": "GP01", "by": by}).status_code == 200
     assert client.get("/business/segments", params={"product": "GP09"}).status_code == 422
     assert client.get("/business/segments", params={"product": "GP01", "by": "postcode"}).status_code == 422
+
+
+def test_customer_ids_are_case_insensitive(client):
+    assert client.get("/customers/c10001/recommendation").status_code == 200
+    body = client.get("/customers/ c10001 /insights", params={"use_llm": "false"}).json()
+    assert body["customer_id"] == "C10001"
+    if HAS_C360:
+        assert client.get("/customers/c10001/profile").status_code == 200

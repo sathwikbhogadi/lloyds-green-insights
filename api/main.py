@@ -146,6 +146,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], a
 
 
 def _recommendation(customer_id: str):
+    customer_id = customer_id.strip().upper()
     if not STATE["ready"]:
         raise HTTPException(503, f"Not ready: {STATE['error']}. {REBUILD_HINT}")
     from engine.recommender import recommend
@@ -214,6 +215,7 @@ def scenario_customers(scenario: str, limit: int = Query(20, ge=1, le=1000)) -> 
 
 @app.get("/customers/{customer_id}/profile")
 def get_profile(customer_id: str) -> dict[str, Any]:
+    customer_id = customer_id.strip().upper()
     c360 = _cached_file(C360_CSV, lambda path: pd.read_csv(path).set_index("customer_id", drop=False))
     if customer_id not in c360.index:
         raise HTTPException(404, f"Unknown customer_id '{customer_id}'")
@@ -248,6 +250,8 @@ def business_summary(split: Optional[str] = Query(None, pattern="^(train|val|tes
         rec = g[g["status"] == "RECOMMENDED"]
         block = {
             "opportunity": g["opportunity"].iloc[0],
+            # what a dashboard should headline for this product (GP04's CO2e is tiny; paper is the real metric)
+            "headline_metric": "paper_sheets_per_year" if pid == "GP04" else "emissions_kg_co2e_per_year",
             "status_counts": {k: int(v) for k, v in g["status"].value_counts().items()},
             "eligible": int((g["status"] != "RULED_OUT").sum()),
             "recommended": int(len(rec)),
@@ -321,6 +325,7 @@ def get_recommendation(customer_id: str) -> dict[str, Any]:
 @app.get("/customers/{customer_id}/insights")
 def get_insights(customer_id: str, use_llm: bool = True) -> dict[str, Any]:
     rec = _recommendation(customer_id)
+    customer_id = rec.customer_id
     t0 = time.time()
     if use_llm:
         from llm.explain import explain

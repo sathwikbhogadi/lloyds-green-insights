@@ -18,7 +18,8 @@ from contracts.schema import (
     OpportunityResult,
     Status,
 )
-from llm.facts import PRODUCT_NAMES, _fmt_number, _impact_display, _method_sentence
+from llm.facts import (PRODUCT_NAMES, SHORT_NAMES, _impact_display, _method_sentence, feature_label,
+                       value_with_unit)
 
 
 def generate_template_response(rec: CustomerRecommendation) -> dict:
@@ -74,15 +75,16 @@ def _build_recommended_insight(opp: OpportunityResult) -> dict:
 
     # Explanation from reason codes
     reason_texts = [describe(c) for c in opp.reason_codes]
-    explanation = _template_explanation(product_name, reason_texts, opp.evidence)
+    explanation = _template_explanation(SHORT_NAMES.get(opp.opportunity, product_name), reason_texts,
+                                        opp.evidence)
 
     # Impact
     impact_text = None
     method_note = None
     if opp.impact:
-        impact_displays = [_impact_display(imp) for imp in opp.impact]
-        impact_text = " ".join(impact_displays)
-        methods = [_method_sentence(imp) for imp in opp.impact if _method_sentence(imp)]
+        impact_displays = [_impact_display(imp, opp.product_id) for imp in opp.impact]
+        impact_text = ". ".join(d.rstrip(".") for d in impact_displays) + "."
+        methods = [m for m in (_method_sentence(imp, opp.product_id) for imp in opp.impact) if m]
         method_note = " ".join(methods) if methods else None
 
     # Caveats
@@ -125,18 +127,15 @@ def _template_explanation(
     evidence: list,
 ) -> str:
     """Build a templated explanation from reasons and evidence."""
-    parts = [f"Based on your banking activity, {product_name.split('(')[0].strip().lower()} may be worth considering."]
+    parts = [f"Based on your banking activity, {product_name} may be worth considering."]
 
     if reason_texts:
         parts.append(" ".join(reason_texts[:3]))  # Use up to 3 reasons
 
     # Add evidence values
     for ev in evidence[:2]:  # Up to 2 evidence items
-        if ev.value is not None and ev.unit:
-            val_str = _fmt_number(ev.value, ev.unit)
-            parts.append(
-                f"Your {ev.feature.replace('_', ' ')} is {val_str} {ev.unit}."
-            )
+        if isinstance(ev.value, (int, float)) and ev.unit:
+            parts.append(f"Your {feature_label(ev.feature)} is {value_with_unit(ev.value, ev.unit)}.")
             if ev.comparison:
                 parts[-1] = parts[-1][:-1] + f", which is {ev.comparison}."
 

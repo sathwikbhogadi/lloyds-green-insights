@@ -209,7 +209,9 @@ def _extract_numbers(text: str) -> set[str]:
     Extract all numbers from text, normalised (no commas, no £).
     E.g. "£2,140" → {"2140"}, "1,630 kg" → {"1630"}.
     """
-    raw = re.findall(r"£?[\d,]+\.?\d*", text)
+    # a decimal point counts only when digits follow it, so a full stop ending a sentence
+    # ("... about £3,200.") is not read as part of the number
+    raw = re.findall(r"£?\d[\d,]*(?:\.\d+)?", text)
     cleaned = set()
     for r in raw:
         s = r.replace("£", "").replace(",", "")

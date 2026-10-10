@@ -69,11 +69,21 @@ CONFIDENCE_MIN = 0.6        # see reports/ml/confidence_distribution.md: median
 
 CARBON_FN = {"GP01": gp01_ev, "GP02": gp02_green_home,
              "GP03": gp03_solar, "GP04": gp04_paperless}
-ACTION = {
-    "GP01": "Explore EV finance",
-    "GP02": "Explore the green home loan",
-    "GP03": "Explore solar finance",
-    "GP04": "Switch to paperless statements",
+# Customer action text comes from the product reference file (single source of truth, matches the problem
+# statement's examples, e.g. "Explore EV options", "Go paperless").
+ACTION = dict(pd.read_csv(C.REFERENCE_DIR / "green_products.csv",
+                          usecols=["product_id", "customer_action"]).itertuples(index=False))
+# Data-quality codes that are relevant to each product's opportunity. Mirrors the confidence penalties in
+# models/confidence.py (PENALTIES), so the codes shown with an offer are the ones that lowered its confidence.
+# Every flag still appears in the customer-level customer_data_quality_codes.
+DQ_RELEVANT = {
+    "GP01": {"MISSING_MILEAGE", "CONFLICT_EV_WITH_FUEL_SPEND", "THIN_TRANSACTION_HISTORY",
+             "MISSING_SUSTAINABILITY_PREFERENCE", "MISSING_DEMOGRAPHICS"},
+    "GP02": {"MISSING_ENERGY_DATA", "THIN_TRANSACTION_HISTORY", "MISSING_SUSTAINABILITY_PREFERENCE",
+             "MISSING_DEMOGRAPHICS"},
+    "GP03": {"MISSING_ENERGY_DATA", "THIN_TRANSACTION_HISTORY", "MISSING_SUSTAINABILITY_PREFERENCE",
+             "MISSING_DEMOGRAPHICS"},
+    "GP04": {"THIN_TRANSACTION_HISTORY", "MISSING_DEMOGRAPHICS"},
 }
 # metric skeletons for RULED_OUT products (value stays None)
 NA_METRICS = {
@@ -210,6 +220,7 @@ def recommend_one(facts: dict[str, Any],
     thr = thresholds or {}
     verdicts = gate_all(facts)
     opportunities: list[OpportunityResult] = []
+    customer_dq: set[str] = set()
 
     for pid in PRODUCTS:
         v = verdicts[pid]
@@ -252,7 +263,8 @@ def recommend_one(facts: dict[str, Any],
                     status = Status.NOT_RECOMMENDED
                     action = None
 
-        dq = sorted({*v.data_quality_codes, *score_dq})
+        customer_dq.update(v.data_quality_codes)
+        dq = sorted({*(c for c in v.data_quality_codes if c in DQ_RELEVANT[pid]), *score_dq})
         if v.needs_human_review:
             # contract invariant: a review-flagged opportunity never carries
             # an automated action — a human decides, not the engine
@@ -273,7 +285,7 @@ def recommend_one(facts: dict[str, Any],
             needs_human_review=v.needs_human_review,
         ))
 
-    dq_all = sorted({c for op in opportunities for c in op.data_quality_codes})
+    dq_all = sorted(customer_dq | {c for op in opportunities for c in op.data_quality_codes})
     return CustomerRecommendation(
         customer_id=customer_id,
         data_cutoff=data_cutoff or C.CUTOFF_DATE,

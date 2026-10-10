@@ -270,7 +270,7 @@ class TestWithScorer:
                             customer_id="C1")
         o = ops(rec)["GP01"]
         assert o.status == Status.RECOMMENDED
-        assert o.action == "Explore EV finance"
+        assert o.action == "Explore EV options"      # from data/reference/green_products.csv
         assert o.model_version == "test-v1"
 
     def test_low_propensity_not_recommended(self):
