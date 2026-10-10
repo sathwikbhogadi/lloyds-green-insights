@@ -38,7 +38,7 @@ A plain `pd.read_csv` gives no NaN in the three list columns. Parse them with `j
   `has_solar_pv` and `holds_gp01..03` are in `artifacts/features.csv` for this.
 - **HOME_OWNER** is never emitted by ML (home ownership is not a model input; GP02/GP03 are only for
   homeowners). Show it as an eligibility fact from the rules gate if you want it.
-- **No reason codes:** a customer can have `[]` (about 0-4% of the top 20%; see `reason_codes.md`). Show "no
+- **No reason codes:** a customer can have `[]` (among the top 20% of eligible customers: 0-2% for GP01-GP03, 12% for GP04; see `reason_codes.md`). Show "no
   specific reason"; never invent one.
 - **CONFLICT_EV_WITH_FUEL_SPEND** in `data_quality_codes` should set `needs_human_review = True`.
 

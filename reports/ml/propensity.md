@@ -82,6 +82,141 @@ PR-AUC of a random model = base rate = 0.232. Paired bootstrap 95% CI for ROC-AU
 
 Top features by LightGBM gain share: digital_txn_mean 64%, digital_usage_ord 17%, branch_visits_mean 8%, age 7%, sustainability_pref_ord 2%, n_products 2%.
 
+## Fairness check (validation customers)
+
+For each product, among validation customers for whom it is applicable: ROC-AUC (only when a group has at least 10 take-ups), mean calibrated propensity and observed take-up rate, by age band, income band and region. A group is **flagged** when its ROC-AUC is more than 0.05 below the product's overall ROC-AUC. Groups are small, so differences of a few points are within noise (no CIs here).
+Age, income and region are model inputs; the synthetic labels also depend on them (e.g. wealth, age and digital savviness), so different take-up rates between groups are expected. What matters is that the model ranks and calibrates similarly well within each group.
+- **Reading the flags:** a lower ROC-AUC inside one income band (or region) is partly expected, because that grouping holds constant one of the signals the model uses to rank customers (restriction of range). Flags are therefore prompts to look, not proof of unfairness.
+- **Calibration gaps** (mean propensity vs observed rate) matter more for decisions: a group whose propensity is systematically too high or too low is over- or under-recommended. The largest gaps are listed per product below the tables and must be reviewed by a human before real use.
+
+### GP01
+
+| dimension | group | n | take-ups | observed | mean propensity | ROC-AUC |
+|---|---|---|---|---|---|---|
+| age band | 18-34 | 716 | 44 | 0.061 | 0.060 | 0.803 |
+| age band | 35-54 | 1334 | 100 | 0.075 | 0.069 | 0.771 |
+| age band | 55+ | 814 | 53 | 0.065 | 0.067 | 0.813 |
+| age band | missing | 22 | 1 | 0.045 | 0.083 | n/a (few take-ups) |
+| income band | 100k+ | 210 | 30 | 0.143 | 0.112 | 0.645 **flag** |
+| income band | 20-35k | 705 | 31 | 0.044 | 0.047 | 0.788 |
+| income band | 35-50k | 629 | 45 | 0.072 | 0.059 | 0.757 |
+| income band | 50-75k | 550 | 41 | 0.075 | 0.091 | 0.786 |
+| income band | 75-100k | 297 | 32 | 0.108 | 0.096 | 0.763 |
+| income band | <20k | 472 | 17 | 0.036 | 0.038 | 0.882 |
+| income band | missing | 23 | 2 | 0.087 | 0.071 | n/a (few take-ups) |
+| region | East Midlands | 135 | 18 | 0.133 | 0.072 | 0.774 |
+| region | East of England | 149 | 12 | 0.081 | 0.076 | 0.866 |
+| region | London | 612 | 18 | 0.029 | 0.039 | 0.888 |
+| region | North East | 145 | 11 | 0.076 | 0.075 | 0.783 |
+| region | North West | 332 | 22 | 0.066 | 0.068 | 0.762 |
+| region | Northern Ireland | 72 | 4 | 0.056 | 0.079 | n/a (few take-ups) |
+| region | Scotland | 307 | 13 | 0.042 | 0.078 | 0.660 **flag** |
+| region | South East | 306 | 30 | 0.098 | 0.074 | 0.747 |
+| region | South West | 250 | 19 | 0.076 | 0.081 | 0.766 |
+| region | Wales | 157 | 18 | 0.115 | 0.077 | 0.787 |
+| region | West Midlands | 228 | 15 | 0.066 | 0.066 | 0.793 |
+| region | Yorkshire and the Humber | 193 | 18 | 0.093 | 0.071 | 0.790 |
+
+Flagged groups: income band 100k+ (AUC 0.645), region Scotland (AUC 0.660).
+
+Largest calibration gaps (groups with at least 10 take-ups): region East Midlands: predicted 7.2% vs observed 13.3%; region Wales: predicted 7.7% vs observed 11.5%; region Scotland: predicted 7.8% vs observed 4.2%.
+
+### GP02
+
+| dimension | group | n | take-ups | observed | mean propensity | ROC-AUC |
+|---|---|---|---|---|---|---|
+| age band | 18-34 | 218 | 15 | 0.069 | 0.076 | 0.833 |
+| age band | 35-54 | 834 | 57 | 0.068 | 0.068 | 0.782 |
+| age band | 55+ | 715 | 36 | 0.050 | 0.056 | 0.793 |
+| age band | missing | 14 | 0 | 0.000 | 0.055 | n/a (few take-ups) |
+| income band | 100k+ | 213 | 32 | 0.150 | 0.165 | 0.696 **flag** |
+| income band | 20-35k | 349 | 8 | 0.023 | 0.024 | n/a (few take-ups) |
+| income band | 35-50k | 410 | 10 | 0.024 | 0.038 | 0.705 **flag** |
+| income band | 50-75k | 411 | 25 | 0.061 | 0.066 | 0.717 **flag** |
+| income band | 75-100k | 250 | 30 | 0.120 | 0.102 | 0.779 |
+| income band | <20k | 133 | 2 | 0.015 | 0.015 | n/a (few take-ups) |
+| income band | missing | 15 | 1 | 0.067 | 0.047 | n/a (few take-ups) |
+| region | East Midlands | 91 | 5 | 0.055 | 0.064 | n/a (few take-ups) |
+| region | East of England | 91 | 7 | 0.077 | 0.054 | n/a (few take-ups) |
+| region | London | 301 | 24 | 0.080 | 0.077 | 0.773 |
+| region | North East | 86 | 5 | 0.058 | 0.051 | n/a (few take-ups) |
+| region | North West | 208 | 7 | 0.034 | 0.062 | n/a (few take-ups) |
+| region | Northern Ireland | 41 | 2 | 0.049 | 0.042 | n/a (few take-ups) |
+| region | Scotland | 202 | 10 | 0.050 | 0.063 | 0.840 |
+| region | South East | 199 | 13 | 0.065 | 0.064 | 0.863 |
+| region | South West | 190 | 12 | 0.063 | 0.060 | 0.740 **flag** |
+| region | Wales | 109 | 7 | 0.064 | 0.055 | n/a (few take-ups) |
+| region | West Midlands | 140 | 6 | 0.043 | 0.079 | n/a (few take-ups) |
+| region | Yorkshire and the Humber | 123 | 10 | 0.081 | 0.062 | 0.720 **flag** |
+
+Flagged groups: income band 100k+ (AUC 0.696), income band 35-50k (AUC 0.705), income band 50-75k (AUC 0.717), region South West (AUC 0.740), region Yorkshire and the Humber (AUC 0.720).
+
+Largest calibration gaps (groups with at least 10 take-ups): region Yorkshire and the Humber: predicted 6.2% vs observed 8.1%; income band 75-100k: predicted 10.2% vs observed 12.0%; income band 100k+: predicted 16.5% vs observed 15.0%.
+
+### GP03
+
+| dimension | group | n | take-ups | observed | mean propensity | ROC-AUC |
+|---|---|---|---|---|---|---|
+| age band | 18-34 | 205 | 13 | 0.063 | 0.060 | 0.905 |
+| age band | 35-54 | 806 | 51 | 0.063 | 0.054 | 0.898 |
+| age band | 55+ | 714 | 30 | 0.042 | 0.049 | 0.914 |
+| age band | missing | 15 | 1 | 0.067 | 0.062 | n/a (few take-ups) |
+| income band | 100k+ | 196 | 35 | 0.179 | 0.136 | 0.853 **flag** |
+| income band | 20-35k | 350 | 5 | 0.014 | 0.020 | n/a (few take-ups) |
+| income band | 35-50k | 405 | 10 | 0.025 | 0.031 | 0.786 **flag** |
+| income band | 50-75k | 402 | 26 | 0.065 | 0.057 | 0.873 |
+| income band | 75-100k | 238 | 19 | 0.080 | 0.086 | 0.954 |
+| income band | <20k | 135 | 0 | 0.000 | 0.011 | n/a (few take-ups) |
+| income band | missing | 14 | 0 | 0.000 | 0.031 | n/a (few take-ups) |
+| region | East Midlands | 86 | 4 | 0.047 | 0.038 | n/a (few take-ups) |
+| region | East of England | 91 | 2 | 0.022 | 0.033 | n/a (few take-ups) |
+| region | London | 295 | 17 | 0.058 | 0.070 | 0.894 |
+| region | North East | 86 | 3 | 0.035 | 0.036 | n/a (few take-ups) |
+| region | North West | 206 | 10 | 0.049 | 0.039 | 0.938 |
+| region | Northern Ireland | 37 | 1 | 0.027 | 0.035 | n/a (few take-ups) |
+| region | Scotland | 196 | 3 | 0.015 | 0.032 | n/a (few take-ups) |
+| region | South East | 193 | 20 | 0.104 | 0.074 | 0.891 |
+| region | South West | 188 | 18 | 0.096 | 0.076 | 0.873 |
+| region | Wales | 108 | 4 | 0.037 | 0.052 | n/a (few take-ups) |
+| region | West Midlands | 136 | 5 | 0.037 | 0.038 | n/a (few take-ups) |
+| region | Yorkshire and the Humber | 118 | 8 | 0.068 | 0.057 | n/a (few take-ups) |
+
+Flagged groups: income band 100k+ (AUC 0.853), income band 35-50k (AUC 0.786).
+
+Largest calibration gaps (groups with at least 10 take-ups): income band 100k+: predicted 13.6% vs observed 17.9%; region South East: predicted 7.4% vs observed 10.4%; region South West: predicted 7.6% vs observed 9.6%.
+
+### GP04
+
+| dimension | group | n | take-ups | observed | mean propensity | ROC-AUC |
+|---|---|---|---|---|---|---|
+| age band | 18-34 | 124 | 53 | 0.427 | 0.416 | 0.867 |
+| age band | 35-54 | 510 | 150 | 0.294 | 0.269 | 0.806 |
+| age band | 55+ | 522 | 65 | 0.125 | 0.148 | 0.836 |
+| age band | missing | 9 | 2 | 0.222 | 0.184 | n/a (few take-ups) |
+| income band | 100k+ | 87 | 33 | 0.379 | 0.319 | 0.831 |
+| income band | 20-35k | 298 | 53 | 0.178 | 0.200 | 0.816 |
+| income band | 35-50k | 261 | 64 | 0.245 | 0.230 | 0.849 |
+| income band | 50-75k | 194 | 48 | 0.247 | 0.237 | 0.862 |
+| income band | 75-100k | 110 | 29 | 0.264 | 0.292 | 0.865 |
+| income band | <20k | 206 | 40 | 0.194 | 0.196 | 0.822 |
+| income band | missing | 9 | 3 | 0.333 | 0.185 | n/a (few take-ups) |
+| region | East Midlands | 51 | 12 | 0.235 | 0.240 | 0.662 **flag** |
+| region | East of England | 71 | 19 | 0.268 | 0.227 | 0.849 |
+| region | London | 238 | 55 | 0.231 | 0.227 | 0.821 |
+| region | North East | 55 | 11 | 0.200 | 0.199 | 0.886 |
+| region | North West | 125 | 25 | 0.200 | 0.225 | 0.891 |
+| region | Northern Ireland | 28 | 3 | 0.107 | 0.278 | n/a (few take-ups) |
+| region | Scotland | 121 | 30 | 0.248 | 0.237 | 0.868 |
+| region | South East | 135 | 31 | 0.230 | 0.245 | 0.866 |
+| region | South West | 110 | 34 | 0.309 | 0.226 | 0.894 |
+| region | Wales | 69 | 13 | 0.188 | 0.212 | 0.826 |
+| region | West Midlands | 85 | 20 | 0.235 | 0.220 | 0.873 |
+| region | Yorkshire and the Humber | 77 | 17 | 0.221 | 0.238 | 0.804 |
+
+Flagged groups: region East Midlands (AUC 0.662).
+
+Largest calibration gaps (groups with at least 10 take-ups): region South West: predicted 22.6% vs observed 30.9%; income band 100k+: predicted 31.9% vs observed 37.9%; region East of England: predicted 22.7% vs observed 26.8%.
+
 ## Why LightGBM stays the main model
 
 - On this synthetic data, logistic regression is as good as LightGBM on GP02-GP04 and slightly better on GP01 (paired bootstrap 95% CI for the ROC-AUC gap LightGBM - logreg on GP01: [-0.023, -0.004]; the other three CIs include 0).

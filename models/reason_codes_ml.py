@@ -212,28 +212,59 @@ def evidence_for(row: pd.Series, codes: list[str], dq_codes: list[str], pct: dic
 # =============================================================================
 # Main: fit percentiles; coverage report (after models.predict has written the scores)
 # =============================================================================
-def coverage_report(scores_csv: Path, out_md: Path):
+def eligible_by_rules(f: pd.DataFrame, product: str) -> pd.Series:
+    """Replica of the rules-gate rule-outs (for reporting only; P3's rules gate is the source of truth).
+    GP01: EV owner without fuel spend, or holds GP01. GP02: not a homeowner, or holds GP02.
+    GP03: not a homeowner, has solar PV, or holds GP03. GP04: already paperless (no paper statements last month)."""
+    ev_no_fuel = f["fuel_type"].eq("electric") & f["flag_conflict_ev_fuel"].eq(0)
+    out = {
+        "GP01": ~(ev_no_fuel | f["holds_gp01"].eq(1)),
+        "GP02": f["home_owner"].eq(1) & f["holds_gp02"].eq(0),
+        "GP03": f["home_owner"].eq(1) & f["has_solar_pv"].eq(0) & f["holds_gp03"].eq(0),
+        "GP04": f["paper_statements_last_month"].fillna(0).gt(0),
+    }[product]
+    return out.fillna(False).astype(bool)
+
+
+def _coverage_rows(s: pd.DataFrame, mask_by_product: dict) -> list[str]:
+    rows = []
+    for p in ALLOWED:
+        g = s[(s["product_id"] == p) & mask_by_product[p]]
+        top = g[g["propensity"] >= g["propensity"].quantile(0.8)]
+        codes = top["reason_codes"].map(json.loads)
+        share = codes.map(bool).mean()
+        common = pd.Series([c for cs in codes for c in cs]).value_counts().head(3)
+        rows.append(f"| {p} | {len(ALLOWED[p])} | {len(g):,} | {len(top):,} | {share:.1%} | "
+                    + ", ".join(f"{k} ({v / len(top):.0%})" for k, v in common.items()) + " |")
+    return rows
+
+
+def coverage_report(scores_csv: Path, out_md: Path, features_csv: Path):
     s = pd.read_csv(scores_csv)
+    f = pd.read_csv(features_csv).set_index("customer_id")
+    eligible = {p: s["customer_id"].map(eligible_by_rules(f, p)).fillna(False).astype(bool).to_numpy()
+                for p in ALLOWED}
+    everyone = {p: pd.Series(True, index=s.index).to_numpy() for p in ALLOWED}
+    head = ["| product | allowed codes | customers | top-20% customers | with >= 1 code | most common codes |",
+            "|---|---|---|---|---|---|"]
     lines = ["# Reason codes - coverage", "",
              "Reason codes come from LightGBM per-customer contributions (`pred_contrib`). A code is shown only if "
              "it is on the product's allowed list, its features push this customer's propensity **up**, and its "
              "fixed condition holds (75th / 25th percentiles of train customers; not changed after seeing results). "
              "Top 3 by contribution.", "",
+             "Allowed codes: " + "; ".join(f"**{p}** " + ", ".join(c) for p, c in ALLOWED.items()) + ".", "",
              "`HOME_OWNER` is never produced by the ML: home ownership is not a model input (GP02/GP03 are only "
              "scored for homeowners), so it is an eligibility fact shown via the rules gate.", "",
-             "Share of customers with at least one reason code, among the top 20% by propensity "
-             "(all customers, all splits):", "",
-             "| product | allowed codes | top-20% customers | with >= 1 code | most common codes |",
-             "|---|---|---|---|---|"]
-    for p in ALLOWED:
-        g = s[s["product_id"] == p]
-        top = g[g["propensity"] >= g["propensity"].quantile(0.8)]
-        codes = top["reason_codes"].map(json.loads)
-        share = codes.map(bool).mean()
-        common = pd.Series([c for cs in codes for c in cs]).value_counts().head(3)
-        lines.append(f"| {p} | {len(ALLOWED[p])} | {len(top):,} | {share:.1%} | "
-                     + ", ".join(f"{k} ({v / len(top):.0%})" for k, v in common.items()) + " |")
-    lines += ["", "Customers with no code are shown with no specific reason; the system never invents one.", ""]
+             "## Coverage among eligible customers (main result)", "",
+             "Eligible = not ruled out by the data (same rule-outs as the rules gate: EV owner without fuel spend; "
+             "not a homeowner for GP02/GP03; existing solar for GP03; already paperless for GP04; already holds the "
+             "product). Share with at least one reason code among the top 20% of eligible customers by propensity "
+             "(all splits):", "", *head, *_coverage_rows(s, eligible), "",
+             "Customers with no code are shown with no specific reason; the system never invents one.", "",
+             "---", "",
+             "<sub>Footnote - same table over **all** customers, including those the rules gate rules out (e.g. "
+             "already-paperless customers dominate GP04's top 20%, so PAPER_STATEMENTS rarely appears there):</sub>",
+             "", *head, *_coverage_rows(s, everyone), ""]
     out_md.write_text("\n".join(lines), encoding="utf-8")
     return lines
 

@@ -276,6 +276,33 @@ def reliability_plot(y, curves: dict[str, np.ndarray], title, path, bins=10):
 
 
 # =============================================================================
+# Fairness check (val): does the model rank and calibrate equally well across groups?
+# =============================================================================
+INCOME_NAMES = {0: "<20k", 1: "20-35k", 2: "35-50k", 3: "50-75k", 4: "75-100k", 5: "100k+"}
+MIN_POS_FOR_AUC = 10        # fewer positives -> AUC not reported (too noisy)
+AUC_GAP_FLAG = 0.05         # flag a group whose AUC is this far below the overall AUC
+
+
+def fairness(val: pd.DataFrame, y: np.ndarray, p: np.ndarray) -> pd.DataFrame:
+    age = pd.cut(val["age"], [0, 34.5, 54.5, 200], labels=["18-34", "35-54", "55+"]).astype(object)
+    groups = {"age band": age.fillna("missing"),
+              "income band": val["income_band_ord"].map(INCOME_NAMES).fillna("missing"),
+              "region": val["region"].fillna("missing")}
+    overall = roc_auc_score(y, p)
+    rows = []
+    for dim, g in groups.items():
+        g = g.to_numpy()
+        for level in sorted(set(g), key=str):
+            m = g == level
+            pos = int(y[m].sum())
+            auc = roc_auc_score(y[m], p[m]) if MIN_POS_FOR_AUC <= pos < m.sum() else None
+            rows.append({"dimension": dim, "group": level, "n": int(m.sum()), "take_ups": pos,
+                         "observed_rate": float(y[m].mean()), "mean_propensity": float(p[m].mean()),
+                         "roc_auc": auc, "flag": bool(auc is not None and auc < overall - AUC_GAP_FLAG)})
+    return pd.DataFrame(rows)
+
+
+# =============================================================================
 # Train / score one product
 # =============================================================================
 def run_product(product: str, data_dir: Path, features_csv: Path) -> dict:
@@ -315,6 +342,7 @@ def run_product(product: str, data_dir: Path, features_csv: Path) -> dict:
     reliability_plot(y_va, {"LightGBM (calibrated)": scores["lgbm"], "LightGBM (raw)": raw_va,
                             "Logistic regression": scores["logreg"]},
                      f"{product} reliability (val)", FIG_DIR / f"reliability_{product}.png")
+    fair = fairness(val, y_va, scores["lgbm"])
     importance = (pd.Series(model.booster_.feature_importance("gain"), index=cols)
                   .sort_values(ascending=False))
     importance = (importance / importance.sum()).round(4)
@@ -346,7 +374,7 @@ def run_product(product: str, data_dir: Path, features_csv: Path) -> dict:
         "n_val": int(len(val)), "n_val_positives": int(y_va.sum()),
         "n_estimators": n_trees, "cv_best_iterations": best_iters,
         "calibration": calib_method, "calibration_cv_brier": calib_scores,
-        "val": res, "gain_importance": importance.to_dict(), "seconds": round(time.time() - t0, 1),
+        "val": res, "gain_importance": importance.to_dict(), "fairness": fair.to_dict("records"), "seconds": round(time.time() - t0, 1),
         "_scored": scored,
     }
 
@@ -412,6 +440,43 @@ def write_report(results: dict[str, dict], args):
                   f"![reliability](figures/reliability_{p}.png)", "",
                   "Top features by LightGBM gain share: "
                   + ", ".join(f"{k} {v_:.0%}" for k, v_ in list(r["gain_importance"].items())[:6]) + ".", ""]
+    lines += [
+        "## Fairness check (validation customers)", "",
+        "For each product, among validation customers for whom it is applicable: ROC-AUC (only when a group has at "
+        f"least {MIN_POS_FOR_AUC} take-ups), mean calibrated propensity and observed take-up rate, by age band, "
+        f"income band and region. A group is **flagged** when its ROC-AUC is more than {AUC_GAP_FLAG} below the "
+        "product's overall ROC-AUC. Groups are small, so differences of a few points are within noise (no CIs here).",
+        "Age, income and region are model inputs; the synthetic labels also depend on them (e.g. wealth, age and "
+        "digital savviness), so different take-up rates between groups are expected. What matters is that the "
+        "model ranks and calibrates similarly well within each group.",
+        "- **Reading the flags:** a lower ROC-AUC inside one income band (or region) is partly expected, because "
+        "that grouping holds constant one of the signals the model uses to rank customers (restriction of range). "
+        "Flags are therefore prompts to look, not proof of unfairness.",
+        "- **Calibration gaps** (mean propensity vs observed rate) matter more for decisions: a group whose "
+        "propensity is systematically too high or too low is over- or under-recommended. The largest gaps are "
+        "listed per product below the tables and must be reviewed by a human before real use.", "",
+    ]
+    for p, r in results.items():
+        fr = pd.DataFrame(r.get("fairness", []))
+        if fr.empty:
+            continue
+        flagged = fr[fr["flag"]]
+        lines += [f"### {p}", "",
+                  "| dimension | group | n | take-ups | observed | mean propensity | ROC-AUC |",
+                  "|---|---|---|---|---|---|---|"]
+        lines += [f"| {x.dimension} | {x.group} | {x.n} | {x.take_ups} | {x.observed_rate:.3f} | "
+                  f"{x.mean_propensity:.3f} | "
+                  + ("n/a (few take-ups)" if x.roc_auc is None or pd.isna(x.roc_auc) else
+                     f"{x.roc_auc:.3f}" + (" **flag**" if x.flag else "")) + " |" for x in fr.itertuples()]
+        lines += ["", ("Flagged groups: " + ", ".join(f"{x.dimension} {x.group} (AUC {x.roc_auc:.3f})"
+                                                    for x in flagged.itertuples()) + "."
+                       if len(flagged) else "No group flagged."), ""]
+        big = fr[fr["take_ups"] >= MIN_POS_FOR_AUC].assign(gap=lambda d: d["mean_propensity"] - d["observed_rate"])
+        big = big.reindex(big["gap"].abs().sort_values(ascending=False).index).head(3)
+        lines += ["Largest calibration gaps (groups with at least "
+                  f"{MIN_POS_FOR_AUC} take-ups): " + "; ".join(
+                      f"{x.dimension} {x.group}: predicted {x.mean_propensity:.1%} vs observed {x.observed_rate:.1%}"
+                      for x in big.itertuples()) + ".", ""]
     lines += [
         "## Why LightGBM stays the main model", "",
         "- On this synthetic data, logistic regression is as good as LightGBM on GP02-GP04 and slightly better on "

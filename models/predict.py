@@ -111,13 +111,12 @@ def main():
         out = out.merge(pd.read_csv(args.data / "splits.csv"), on="customer_id", how="left")[COLUMNS]
         out = out.sort_values(["customer_id", "product_id"]).reset_index(drop=True)
         out.to_csv(P.SCORES_CSV, index=False)
-        cov = R.coverage_report(P.SCORES_CSV, P.REPORT_DIR / "reason_codes.md")
+        cov = R.coverage_report(P.SCORES_CSV, P.REPORT_DIR / "reason_codes.md", args.features)
         print(f"\n=== Scores: {len(out):,} rows ({out['customer_id'].nunique():,} customers x 4 products) -> "
               f"{P.SCORES_CSV.relative_to(C.ROOT)} in {time.time() - t0:.0f}s ===")
-        print("Reason-code coverage (top 20% by propensity):")
-        for line in cov:
-            if line.startswith("| GP"):
-                print("  " + line)
+        print("Reason-code coverage (top 20% of ELIGIBLE customers by propensity):")
+        for line in [x for x in cov if x.startswith("| GP")][:4]:
+            print("  " + line)
 
 
 if __name__ == "__main__":
