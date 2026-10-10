@@ -18,21 +18,29 @@ import config as C
 ARTIFACTS = C.ROOT / "artifacts"
 
 
-def build_customer360(data_dir: Path = C.GENERATED_DIR, customer_ids: Optional[set[str]] = None) -> pd.DataFrame:
+def build_customer360(
+    data_dir: Path = C.GENERATED_DIR,
+    features_file: Path = ARTIFACTS / "features.csv",
+    customer_ids: Optional[set[str]] = None
+) -> pd.DataFrame:
     """
     Build the Customer 360 view.
     """
     cutoff = pd.Timestamp(C.CUTOFF_DATE)
 
     # 1. Read features.csv (the 42 columns)
-    features_df = pd.read_csv(ARTIFACTS / "features.csv")
-    if customer_ids is not None:
-        features_df = features_df[features_df["customer_id"].isin(customer_ids)].copy()
+    features_df = pd.read_csv(features_file)
 
     # 2. Customers raw fields
     customers_raw = pd.read_csv(data_dir / "customers.csv", low_memory=False)
     customers_raw = customers_raw[["customer_id", "postcode", "income_band", "sustainability_preference", "digital_usage", "customer_since"]]
     
+    # Assert features has same customers as raw
+    assert set(features_df["customer_id"]) == set(customers_raw["customer_id"]), "customer_ids in features file don't match customers.csv"
+
+    if customer_ids is not None:
+        features_df = features_df[features_df["customer_id"].isin(customer_ids)].copy()
+
     # 3. Vehicles raw field
     vehicles_raw = pd.read_csv(data_dir / "vehicles.csv", low_memory=False)
     vehicles_raw = vehicles_raw[["customer_id", "vehicle_type"]]
@@ -77,7 +85,7 @@ def build_customer360(data_dir: Path = C.GENERATED_DIR, customer_ids: Optional[s
     # Ensure postcode is district only
     c360["postcode"] = c360["postcode"].str.extract(r"^([A-Z0-9]+)", expand=False)
     
-    # Fill empty text with empty string as per requirements? Or NaN? The prompt says "empty if missing". We'll just leave NaN or fillna(""). 
+    # Fill empty text with empty string as per requirements
     c360["sustainability_preference"] = c360["sustainability_preference"].fillna("")
     c360["vehicle_type"] = c360["vehicle_type"].fillna("")
 
@@ -97,11 +105,13 @@ def build_customer360(data_dir: Path = C.GENERATED_DIR, customer_ids: Optional[s
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Build or view Customer 360")
     parser.add_argument("--data", type=Path, default=C.GENERATED_DIR, help="Data directory")
+    parser.add_argument("--features", type=Path, default=ARTIFACTS / "features.csv", help="Features file")
+    parser.add_argument("--out", type=Path, default=ARTIFACTS / "customer360.csv", help="Output file")
     parser.add_argument("--customer", type=str, help="Specific customer_id to print")
     args = parser.parse_args()
 
     customer_ids = {args.customer} if args.customer else None
-    c360 = build_customer360(data_dir=args.data, customer_ids=customer_ids)
+    c360 = build_customer360(data_dir=args.data, features_file=args.features, customer_ids=customer_ids)
     
     if args.customer:
         if len(c360) == 0:
@@ -109,4 +119,5 @@ if __name__ == "__main__":
         else:
             print(c360.iloc[0].to_dict())
     else:
-        print(f"Customer 360 built: {len(c360)} customers, {len(c360.columns)} columns")
+        c360.to_csv(args.out, index=False)
+        print(f"Customer 360 built: {len(c360)} customers, {len(c360.columns)} columns -> {args.out}")
