@@ -251,6 +251,10 @@ def write_reports(results: dict, args):
         f"{n_sig_alt} of 4 products, below the pass rule.",
         f"- **Decision:** the original formula passes the like-for-like rule ({n_sig} of 4 products), so we kept it, "
         "as agreed in advance (time-boxed; no third formula tried).",
+        *[f"- **{p} showed no like-for-like signal:** within propensity quintiles its higher-confidence half did "
+          "not have lower Brier than its lower-confidence half, so for this product the agreement part of "
+          "confidence is not supported by the validation data." for p, r in results.items()
+          if not r["final"]["strata_signal"]],
         "- **Honest caveat:** even within propensity quintiles the higher-confidence half has slightly lower "
         f"propensities (high vs low half: {gap}), so part of the original formula's like-for-like advantage is still "
         "the propensity-level effect. The Brier differences between halves are small and have no confidence "

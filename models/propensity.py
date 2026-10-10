@@ -45,7 +45,7 @@ REPORT_DIR = C.ROOT / "reports" / "ml"
 FIG_DIR = REPORT_DIR / "figures"
 SCORES_CSV = ARTIFACTS / "propensity_scores.csv"
 METRICS_JSON = REPORT_DIR / "propensity_metrics.json"
-MODEL_VERSION = "v0"   # v0 = placeholder confidence / no reason codes yet
+MODEL_VERSION = "v1"   # v1 = real confidence, reason codes and evidence (models.predict)
 
 FLAGS = ["flag_missing_energy", "flag_missing_mileage", "flag_missing_pref", "flag_thin_history",
          "flag_missing_demographics", "flag_conflict_ev_fuel"]
