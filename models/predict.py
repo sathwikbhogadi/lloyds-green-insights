@@ -12,6 +12,8 @@ thresholds: the rules gate (P3) decides RULED_OUT / RECOMMENDED / NOT_RECOMMENDE
 
 Run:  python -m models.predict --customer C10001           (print one customer)
       python -m models.predict --all                       (write artifacts/propensity_scores.csv)
+      python -m models.predict --test-predictions          (deliverable I: predictions/test_predictions.csv;
+                                                            run ONCE after the feature freeze)
 """
 from __future__ import annotations
 
@@ -30,6 +32,7 @@ from models import propensity as P
 from models import reason_codes_ml as R
 
 MODEL_VERSION = "v1"
+TEST_PREDICTIONS_CSV = C.ROOT / "predictions" / "test_predictions.csv"
 COLUMNS = ["customer_id", "product_id", "split", "propensity", "propensity_uncalibrated", "confidence",
            "agreement", "completeness", "reason_codes", "data_quality_codes", "evidence_json", "model_version"]
 
@@ -88,10 +91,16 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--customer")
     ap.add_argument("--all", action="store_true", help="score every customer -> artifacts/propensity_scores.csv")
+    ap.add_argument("--test-predictions", action="store_true",
+                    help="score test-split customers only -> predictions/test_predictions.csv (once, after freeze)")
+    ap.add_argument("--force", action="store_true", help="allow overwriting an existing test_predictions.csv")
     ap.add_argument("--data", type=Path, default=C.GENERATED_DIR)
     ap.add_argument("--features", type=Path, default=P.ARTIFACTS / "features.csv")
     args = ap.parse_args()
     t0 = time.time()
+    if args.test_predictions and TEST_PREDICTIONS_CSV.exists() and not args.force:
+        raise SystemExit(f"{TEST_PREDICTIONS_CSV} already exists. Test predictions are produced once, after the "
+                         "freeze; pass --force only if the team agreed to regenerate them.")
     scorer = Scorer(features_csv=args.features)
     print(f"Loaded models in {time.time() - t0:.1f}s")
 
@@ -118,6 +127,22 @@ def main():
         for line in [x for x in cov if x.startswith("| GP")][:4]:
             print("  " + line)
 
+
+    if args.test_predictions:
+        splits = pd.read_csv(args.data / "splits.csv")
+        test_ids = set(splits.loc[splits["split"] == "test", "customer_id"])
+        f = scorer.features.reset_index(drop=True)
+        f = f[f["customer_id"].isin(test_ids)].reset_index(drop=True)
+        out = scorer.score(f).assign(split="test")[COLUMNS]
+        out = out.sort_values(["customer_id", "product_id"]).reset_index(drop=True)
+        assert len(out) == 4 * len(test_ids), "every test customer must get 4 rows"
+        TEST_PREDICTIONS_CSV.parent.mkdir(parents=True, exist_ok=True)
+        out.to_csv(TEST_PREDICTIONS_CSV, index=False)
+        print(f"\n=== Test predictions: {len(out):,} rows ({len(test_ids):,} test customers x 4 products, "
+              f"{', '.join(sorted(out['model_version'].unique()))}) -> "
+              f"{TEST_PREDICTIONS_CSV} in {time.time() - t0:.0f}s ===")
+        print("Scores only (propensity, confidence, codes, evidence); eligibility and thresholds are applied by "
+              "the rules gate. Test labels were not read.")
 
 if __name__ == "__main__":
     from models.predict import main as _main

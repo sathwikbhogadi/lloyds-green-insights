@@ -84,12 +84,14 @@ Top features by LightGBM gain share: digital_txn_mean 64%, digital_usage_ord 17%
 
 ## Fairness check (validation customers)
 
+**Headline: 4 of 92 calibration intervals missed, against about 4.6 expected by chance alone, so there is no clear evidence of systematic unfairness. The flagged groups below still need human review before any real use.**
+
 For each product, among **eligible** validation customers (product applicable), by age band, income band and region:
 
-- **Observed take-up** with a 95% Wilson interval, and the model's **mean propensity**. Calibration is called a **real gap** only if the mean propensity lies outside the observed rate's 95% interval; otherwise the difference could be chance.
-- **ROC-AUC** with a 95% bootstrap CI (1000 resamples), only for groups with at least 10 take-ups. A group is flagged when its AUC is more than 0.05 below the product's overall AUC; the flag is called **real** only if the group's whole CI lies below the overall AUC, otherwise **too few customers to tell**.
+- **Observed take-up** with a 95% Wilson interval, and the model's **mean propensity**. Calibration is marked **outside the 95% interval** when the mean propensity lies outside the observed rate's 95% interval.
+- **ROC-AUC** with a 95% bootstrap CI (1000 resamples), only for groups with at least 10 take-ups. A group is flagged when its AUC is more than 0.05 below the product's overall AUC; the flag reads **outside the 95% interval** when the group's whole CI lies below the overall AUC, otherwise **too few customers to tell**.
+- With many intervals, about one in 20 will exclude the true value by chance, so a single flag is a prompt for human review, not proof.
 - Lower AUC inside one income band or region is partly expected: the grouping holds constant a signal the model uses to rank customers. Age, income and region are model inputs, and the synthetic labels depend on them, so different take-up rates between groups are expected.
-- With about 20 groups per product, roughly one interval in 20 will exclude the true value by chance alone, so a single 'real gap' is a prompt for human review, not proof.
 
 ### GP01
 
@@ -99,28 +101,28 @@ For each product, among **eligible** validation customers (product applicable), 
 | age band | 35-54 | 1334 | 100 | 7.5% [6.2%, 9.0%] | 6.9% | within CI | 0.771 [0.734, 0.807] |  |
 | age band | 55+ | 814 | 53 | 6.5% [5.0%, 8.4%] | 6.7% | within CI | 0.813 [0.762, 0.859] |  |
 | age band | missing | 22 | 1 | 4.5% [0.8%, 21.8%] | 8.3% | within CI | n/a (< 10 take-ups) |  |
-| income band | 100k+ | 210 | 30 | 14.3% [10.2%, 19.7%] | 11.2% | within CI | 0.645 [0.550, 0.732] | real |
+| income band | 100k+ | 210 | 30 | 14.3% [10.2%, 19.7%] | 11.2% | within CI | 0.645 [0.550, 0.732] | outside the 95% interval |
 | income band | 20-35k | 705 | 31 | 4.4% [3.1%, 6.2%] | 4.7% | within CI | 0.788 [0.705, 0.859] |  |
 | income band | 35-50k | 629 | 45 | 7.2% [5.4%, 9.4%] | 5.9% | within CI | 0.757 [0.696, 0.816] |  |
 | income band | 50-75k | 550 | 41 | 7.5% [5.5%, 10.0%] | 9.1% | within CI | 0.786 [0.717, 0.852] |  |
 | income band | 75-100k | 297 | 32 | 10.8% [7.7%, 14.8%] | 9.6% | within CI | 0.763 [0.677, 0.841] |  |
 | income band | <20k | 472 | 17 | 3.6% [2.3%, 5.7%] | 3.8% | within CI | 0.882 [0.816, 0.941] |  |
 | income band | missing | 23 | 2 | 8.7% [2.4%, 26.8%] | 7.1% | within CI | n/a (< 10 take-ups) |  |
-| region | East Midlands | 135 | 18 | 13.3% [8.6%, 20.1%] | 7.2% | **real gap** | 0.774 [0.665, 0.880] |  |
+| region | East Midlands | 135 | 18 | 13.3% [8.6%, 20.1%] | 7.2% | **outside the 95% interval** | 0.774 [0.665, 0.880] |  |
 | region | East of England | 149 | 12 | 8.1% [4.7%, 13.5%] | 7.6% | within CI | 0.866 [0.768, 0.945] |  |
 | region | London | 612 | 18 | 2.9% [1.9%, 4.6%] | 3.9% | within CI | 0.888 [0.833, 0.934] |  |
 | region | North East | 145 | 11 | 7.6% [4.3%, 13.1%] | 7.5% | within CI | 0.783 [0.615, 0.930] |  |
 | region | North West | 332 | 22 | 6.6% [4.4%, 9.8%] | 6.8% | within CI | 0.762 [0.649, 0.864] |  |
 | region | Northern Ireland | 72 | 4 | 5.6% [2.2%, 13.4%] | 7.9% | within CI | n/a (< 10 take-ups) |  |
-| region | Scotland | 307 | 13 | 4.2% [2.5%, 7.1%] | 7.8% | **real gap** | 0.660 [0.542, 0.788] | real |
+| region | Scotland | 307 | 13 | 4.2% [2.5%, 7.1%] | 7.8% | **outside the 95% interval** | 0.660 [0.542, 0.788] | outside the 95% interval |
 | region | South East | 306 | 30 | 9.8% [7.0%, 13.7%] | 7.4% | within CI | 0.747 [0.680, 0.817] |  |
 | region | South West | 250 | 19 | 7.6% [4.9%, 11.6%] | 8.1% | within CI | 0.766 [0.659, 0.867] |  |
 | region | Wales | 157 | 18 | 11.5% [7.4%, 17.4%] | 7.7% | within CI | 0.787 [0.678, 0.886] |  |
 | region | West Midlands | 228 | 15 | 6.6% [4.0%, 10.6%] | 6.6% | within CI | 0.793 [0.687, 0.883] |  |
 | region | Yorkshire and the Humber | 193 | 18 | 9.3% [6.0%, 14.3%] | 7.1% | within CI | 0.790 [0.686, 0.885] |  |
 
-Calibration gaps that hold up: region East Midlands (predicted 7.2%, observed 13.3% [8.6%, 20.1%]); region Scotland (predicted 7.8%, observed 4.2% [2.5%, 7.1%]).
-AUC flags: income band 100k+ (0.645): real; region Scotland (0.660): real.
+Calibration outside the 95% interval: region East Midlands (predicted 7.2%, observed 13.3% [8.6%, 20.1%]); region Scotland (predicted 7.8%, observed 4.2% [2.5%, 7.1%]).
+AUC flags: income band 100k+ (0.645): outside the 95% interval; region Scotland (0.660): outside the 95% interval.
 
 ### GP02
 
@@ -130,7 +132,7 @@ AUC flags: income band 100k+ (0.645): real; region Scotland (0.660): real.
 | age band | 35-54 | 834 | 57 | 6.8% [5.3%, 8.8%] | 6.8% | within CI | 0.782 [0.722, 0.837] |  |
 | age band | 55+ | 715 | 36 | 5.0% [3.7%, 6.9%] | 5.6% | within CI | 0.793 [0.708, 0.861] |  |
 | age band | missing | 14 | 0 | 0.0% [0.0%, 21.5%] | 5.5% | within CI | n/a (< 10 take-ups) |  |
-| income band | 100k+ | 213 | 32 | 15.0% [10.8%, 20.4%] | 16.5% | within CI | 0.696 [0.595, 0.789] | real |
+| income band | 100k+ | 213 | 32 | 15.0% [10.8%, 20.4%] | 16.5% | within CI | 0.696 [0.595, 0.789] | outside the 95% interval |
 | income band | 20-35k | 349 | 8 | 2.3% [1.2%, 4.5%] | 2.4% | within CI | n/a (< 10 take-ups) |  |
 | income band | 35-50k | 410 | 10 | 2.4% [1.3%, 4.4%] | 3.8% | within CI | 0.705 [0.564, 0.831] | too few customers to tell |
 | income band | 50-75k | 411 | 25 | 6.1% [4.2%, 8.8%] | 6.6% | within CI | 0.717 [0.620, 0.813] | too few customers to tell |
@@ -150,8 +152,8 @@ AUC flags: income band 100k+ (0.645): real; region Scotland (0.660): real.
 | region | West Midlands | 140 | 6 | 4.3% [2.0%, 9.0%] | 7.9% | within CI | n/a (< 10 take-ups) |  |
 | region | Yorkshire and the Humber | 123 | 10 | 8.1% [4.5%, 14.3%] | 6.2% | within CI | 0.720 [0.537, 0.871] | too few customers to tell |
 
-Calibration gaps that hold up: none.
-AUC flags: income band 100k+ (0.696): real; income band 35-50k (0.705): too few customers to tell; income band 50-75k (0.717): too few customers to tell; region South West (0.740): too few customers to tell; region Yorkshire and the Humber (0.720): too few customers to tell.
+Calibration outside the 95% interval: none.
+AUC flags: income band 100k+ (0.696): outside the 95% interval; income band 35-50k (0.705): too few customers to tell; income band 50-75k (0.717): too few customers to tell; region South West (0.740): too few customers to tell; region Yorkshire and the Humber (0.720): too few customers to tell.
 
 ### GP03
 
@@ -181,7 +183,7 @@ AUC flags: income band 100k+ (0.696): real; income band 35-50k (0.705): too few 
 | region | West Midlands | 136 | 5 | 3.7% [1.6%, 8.3%] | 3.8% | within CI | n/a (< 10 take-ups) |  |
 | region | Yorkshire and the Humber | 118 | 8 | 6.8% [3.5%, 12.8%] | 5.7% | within CI | n/a (< 10 take-ups) |  |
 
-Calibration gaps that hold up: none.
+Calibration outside the 95% interval: none.
 AUC flags: income band 100k+ (0.853): too few customers to tell; income band 35-50k (0.786): too few customers to tell.
 
 ### GP04
@@ -199,21 +201,21 @@ AUC flags: income band 100k+ (0.853): too few customers to tell; income band 35-
 | income band | 75-100k | 110 | 29 | 26.4% [19.0%, 35.3%] | 29.2% | within CI | 0.865 [0.782, 0.935] |  |
 | income band | <20k | 206 | 40 | 19.4% [14.6%, 25.4%] | 19.6% | within CI | 0.822 [0.742, 0.892] |  |
 | income band | missing | 9 | 3 | 33.3% [12.1%, 64.6%] | 18.5% | within CI | n/a (< 10 take-ups) |  |
-| region | East Midlands | 51 | 12 | 23.5% [14.0%, 36.8%] | 24.0% | within CI | 0.662 [0.476, 0.834] | real |
+| region | East Midlands | 51 | 12 | 23.5% [14.0%, 36.8%] | 24.0% | within CI | 0.662 [0.476, 0.834] | outside the 95% interval |
 | region | East of England | 71 | 19 | 26.8% [17.9%, 38.1%] | 22.7% | within CI | 0.849 [0.726, 0.943] |  |
 | region | London | 238 | 55 | 23.1% [18.2%, 28.9%] | 22.7% | within CI | 0.821 [0.754, 0.883] |  |
 | region | North East | 55 | 11 | 20.0% [11.6%, 32.4%] | 19.9% | within CI | 0.886 [0.771, 0.976] |  |
 | region | North West | 125 | 25 | 20.0% [13.9%, 27.9%] | 22.5% | within CI | 0.891 [0.812, 0.954] |  |
-| region | Northern Ireland | 28 | 3 | 10.7% [3.7%, 27.2%] | 27.8% | **real gap** | n/a (< 10 take-ups) |  |
+| region | Northern Ireland | 28 | 3 | 10.7% [3.7%, 27.2%] | 27.8% | **outside the 95% interval** | n/a (< 10 take-ups) |  |
 | region | Scotland | 121 | 30 | 24.8% [18.0%, 33.2%] | 23.7% | within CI | 0.868 [0.800, 0.931] |  |
 | region | South East | 135 | 31 | 23.0% [16.7%, 30.7%] | 24.5% | within CI | 0.866 [0.793, 0.933] |  |
-| region | South West | 110 | 34 | 30.9% [23.0%, 40.1%] | 22.6% | **real gap** | 0.894 [0.828, 0.950] |  |
+| region | South West | 110 | 34 | 30.9% [23.0%, 40.1%] | 22.6% | **outside the 95% interval** | 0.894 [0.828, 0.950] |  |
 | region | Wales | 69 | 13 | 18.8% [11.4%, 29.6%] | 21.2% | within CI | 0.826 [0.666, 0.942] |  |
 | region | West Midlands | 85 | 20 | 23.5% [15.8%, 33.6%] | 22.0% | within CI | 0.873 [0.780, 0.952] |  |
 | region | Yorkshire and the Humber | 77 | 17 | 22.1% [14.3%, 32.5%] | 23.8% | within CI | 0.804 [0.685, 0.909] |  |
 
-Calibration gaps that hold up: region Northern Ireland (predicted 27.8%, observed 10.7% [3.7%, 27.2%]); region South West (predicted 22.6%, observed 30.9% [23.0%, 40.1%]).
-AUC flags: region East Midlands (0.662): real.
+Calibration outside the 95% interval: region Northern Ireland (predicted 27.8%, observed 10.7% [3.7%, 27.2%]); region South West (predicted 22.6%, observed 30.9% [23.0%, 40.1%]).
+AUC flags: region East Midlands (0.662): outside the 95% interval.
 
 ## Why LightGBM stays the main model
 

@@ -132,26 +132,30 @@ Propensity is not eligibility. The rules gate rules products out first.
 ## 7. Fairness check
 Details: [propensity.md#fairness-check-validation-customers](propensity.md#fairness-check-validation-customers)
 
+**Headline: 4 of 92 calibration intervals missed, against about 4.6 expected by chance alone (23 groups x 4
+products), so there is no clear evidence of systematic unfairness. The flagged groups below still need human
+review before any real use, because a miscalibrated group would be over- or under-recommended.**
+
 For each group (age band 18-34 / 35-54 / 55+, income band, region), among eligible val customers, the detailed
 tables give:
 - the number of customers and take-ups;
 - observed take-up with a 95% Wilson interval, and the mean propensity;
 - ROC-AUC with a 95% bootstrap CI.
 
-A gap is called **real** only if it holds up against its interval; otherwise we say **too few customers to tell**.
+Each flag reads either **outside the 95% interval** or **too few customers to tell**.
 
 - **Calibration** (is the mean propensity outside the observed rate's 95% interval?):
 
 | product | group | eligible val customers | take-ups | predicted | observed [95% CI] | verdict |
 |---|---|---|---|---|---|---|
-| GP01 | East Midlands | 135 | 18 | 7.2% | 13.3% [8.6%, 20.1%] | real gap (under-predicted) |
-| GP01 | Scotland | 307 | 13 | 7.8% | 4.2% [2.5%, 7.1%] | real gap, just outside (over-predicted) |
+| GP01 | East Midlands | 135 | 18 | 7.2% | 13.3% [8.6%, 20.1%] | outside the 95% interval (under-predicted) |
+| GP01 | Scotland | 307 | 13 | 7.8% | 4.2% [2.5%, 7.1%] | outside the 95% interval, just (over-predicted) |
 | GP03 | income 100k+ | 196 | 35 | 13.6% | 17.9% [13.1%, 23.8%] | too few customers to tell |
-| GP04 | South West | 110 | 34 | 22.6% | 30.9% [23.0%, 40.1%] | real gap, just outside (under-predicted) |
-| GP04 | Northern Ireland | 28 | 3 | 27.8% | 10.7% [3.7%, 27.2%] | real gap, just outside (over-predicted; very small group) |
+| GP04 | South West | 110 | 34 | 22.6% | 30.9% [23.0%, 40.1%] | outside the 95% interval, just (under-predicted) |
+| GP04 | Northern Ireland | 28 | 3 | 27.8% | 10.7% [3.7%, 27.2%] | outside the 95% interval, just (over-predicted; very small group) |
 
 - **AUC flags** (group AUC more than 0.05 below overall):
-  - **Hold up** (the group's whole CI is below the overall AUC):
+  - **Outside the 95% interval** (the group's whole CI is below the overall AUC):
     - GP01 income 100k+ (0.645) and Scotland (0.660);
     - GP02 income 100k+ (0.696);
     - GP04 East Midlands (0.662). This one is only marginal: CI upper bound 0.834 against 0.844 overall, from
@@ -161,10 +165,6 @@ A gap is called **real** only if it holds up against its interval; otherwise we 
 
   Lower AUC inside one income band is partly expected, because the grouping holds constant a signal the model
   ranks on.
-- **Overall reading:** we computed 92 calibration intervals (23 groups x 4 products). By chance alone, about
-  4.6 would exclude the true value; we found 4, three of them just outside. So the evidence for systematic
-  unfairness is weak. Still, the groups above (especially GP01 East Midlands and Scotland) need human review
-  before real use, because a miscalibrated group would be over- or under-recommended.
 - Age, income and region are model inputs, and the synthetic labels depend on them, so different take-up rates
   between groups are expected.
 
@@ -176,7 +176,8 @@ A gap is called **real** only if it holds up against its interval; otherwise we 
 - **Categoriser.** It was only tested against a closed merchant list. Real bank text needs real labelled data,
   and the hybrid fallback is not built yet.
 - **Confidence** is a heuristic with weak validation of its agreement part (section 4).
-- **Fairness.** The check is descriptive, with no CIs. Flagged groups and calibration gaps need human review. Age,
-  income and region are used as inputs, which a real deployment would need to justify.
+- **Fairness.** Groups are small, so most intervals are wide, and with 92 intervals a few misses are expected by
+  chance. Flagged groups still need human review. Age, income and region are used as inputs, which a real
+  deployment would need to justify.
 - **Not tested here.** Behaviour on real data, drift over time, and whether tree models would beat logistic
   regression on real patterns.

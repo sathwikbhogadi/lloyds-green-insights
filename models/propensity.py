@@ -304,8 +304,8 @@ def fast_auc(y: np.ndarray, s: np.ndarray) -> float:
 def fairness(val: pd.DataFrame, y: np.ndarray, p: np.ndarray) -> pd.DataFrame:
     """Per group (age band, income band, region) on val applicable customers:
     observed take-up with a 95% Wilson interval, mean propensity, and ROC-AUC with a 95% bootstrap CI.
-    calibration: 'real gap' only if mean propensity lies outside the observed take-up's Wilson interval.
-    AUC flag (AUC > 0.05 below overall): 'real' only if the group's AUC CI upper bound is below the overall AUC;
+    calibration: 'outside the 95% interval' if mean propensity lies outside the observed take-up's Wilson interval.
+    AUC flag (AUC > 0.05 below overall): 'outside the 95% interval' if the group's AUC CI upper bound is below the overall AUC;
     otherwise 'too few customers to tell'."""
     age = pd.cut(val["age"], [0, 34.5, 54.5, 200], labels=["18-34", "35-54", "55+"]).astype(object)
     groups = {"age band": age.fillna("missing"),
@@ -324,7 +324,7 @@ def fairness(val: pd.DataFrame, y: np.ndarray, p: np.ndarray) -> pd.DataFrame:
             mean_p = float(pg.mean())
             row = {"dimension": dim, "group": level, "n": n, "take_ups": pos, "observed_rate": pos / n,
                    "observed_lo": lo, "observed_hi": hi, "mean_propensity": mean_p,
-                   "calibration": "real gap" if (mean_p < lo or mean_p > hi) else "within CI",
+                   "calibration": "outside the 95% interval" if (mean_p < lo or mean_p > hi) else "within CI",
                    "roc_auc": None, "auc_lo": None, "auc_hi": None, "auc_flag": ""}
             if MIN_POS_FOR_AUC <= pos < n:
                 auc = fast_auc(yg, pg)
@@ -336,7 +336,7 @@ def fairness(val: pd.DataFrame, y: np.ndarray, p: np.ndarray) -> pd.DataFrame:
                 row.update(roc_auc=auc, auc_lo=float(np.percentile(boot, 2.5)),
                            auc_hi=float(np.percentile(boot, 97.5)))
                 if auc < overall - AUC_GAP_FLAG:
-                    row["auc_flag"] = "real" if row["auc_hi"] < overall else "too few customers to tell"
+                    row["auc_flag"] = "outside the 95% interval" if row["auc_hi"] < overall else "too few customers to tell"
             rows.append(row)
     return pd.DataFrame(rows)
 
@@ -479,22 +479,27 @@ def write_report(results: dict[str, dict], args):
                   f"![reliability](figures/reliability_{p}.png)", "",
                   "Top features by LightGBM gain share: "
                   + ", ".join(f"{k} {v_:.0%}" for k, v_ in list(r["gain_importance"].items())[:6]) + ".", ""]
+    all_fair = pd.concat([pd.DataFrame(r.get("fairness", [])) for r in results.values()], ignore_index=True)
+    n_int = len(all_fair)
+    n_out = int((all_fair.get("calibration", pd.Series(dtype=str)) == "outside the 95% interval").sum())
     lines += [
         "## Fairness check (validation customers)", "",
+        f"**Headline: {n_out} of {n_int} calibration intervals missed, against about {0.05 * n_int:.1f} expected by "
+        "chance alone, so there is no clear evidence of systematic unfairness. The flagged groups below still need "
+        "human review before any real use.**", "",
         "For each product, among **eligible** validation customers (product applicable), by age band, income band "
         "and region:", "",
         "- **Observed take-up** with a 95% Wilson interval, and the model's **mean propensity**. Calibration is "
-        "called a **real gap** only if the mean propensity lies outside the observed rate's 95% interval; otherwise "
-        "the difference could be chance.",
+        "marked **outside the 95% interval** when the mean propensity lies outside the observed rate's 95% interval.",
         f"- **ROC-AUC** with a 95% bootstrap CI ({N_BOOT} resamples), only for groups with at least "
         f"{MIN_POS_FOR_AUC} take-ups. A group is flagged when its AUC is more than {AUC_GAP_FLAG} below the "
-        "product's overall AUC; the flag is called **real** only if the group's whole CI lies below the overall "
-        "AUC, otherwise **too few customers to tell**.",
+        "product's overall AUC; the flag reads **outside the 95% interval** when the group's whole CI lies below the overall AUC, "
+        "otherwise **too few customers to tell**.",
+        "- With many intervals, about one in 20 will exclude the true value by chance, so a single flag is a prompt "
+        "for human review, not proof.",
         "- Lower AUC inside one income band or region is partly expected: the grouping holds constant a signal the "
         "model uses to rank customers. Age, income and region are model inputs, and the synthetic labels depend on "
-        "them, so different take-up rates between groups are expected.",
-        "- With about 20 groups per product, roughly one interval in 20 will exclude the true value by chance alone, "
-        "so a single 'real gap' is a prompt for human review, not proof.", "",
+        "them, so different take-up rates between groups are expected.", "",
     ]
     for p, r in results.items():
         fr = pd.DataFrame(r.get("fairness", []))
@@ -506,14 +511,14 @@ def write_report(results: dict[str, dict], args):
         for x in fr.itertuples():
             auc = ("n/a (< %d take-ups)" % MIN_POS_FOR_AUC if x.roc_auc is None or pd.isna(x.roc_auc)
                    else f"{x.roc_auc:.3f} [{x.auc_lo:.3f}, {x.auc_hi:.3f}]")
-            cal = "**real gap**" if x.calibration == "real gap" else "within CI"
+            cal = "**outside the 95% interval**" if x.calibration == "outside the 95% interval" else "within CI"
             lines.append(f"| {x.dimension} | {x.group} | {x.n} | {x.take_ups} | {x.observed_rate:.1%} "
                          f"[{x.observed_lo:.1%}, {x.observed_hi:.1%}] | {x.mean_propensity:.1%} | {cal} | {auc} | "
                          f"{x.auc_flag} |")
-        gaps = fr[fr["calibration"] == "real gap"]
+        gaps = fr[fr["calibration"] == "outside the 95% interval"]
         flags = fr[fr["auc_flag"] != ""]
         lines += ["",
-                  "Calibration gaps that hold up: " + ("; ".join(
+                  "Calibration outside the 95% interval: " + ("; ".join(
                       f"{x.dimension} {x.group} (predicted {x.mean_propensity:.1%}, observed {x.observed_rate:.1%} "
                       f"[{x.observed_lo:.1%}, {x.observed_hi:.1%}])" for x in gaps.itertuples()) or "none") + ".",
                   "AUC flags: " + ("; ".join(f"{x.dimension} {x.group} ({x.roc_auc:.3f}): {x.auc_flag}"

@@ -58,6 +58,22 @@ Your choice; see `confidence_distribution.md`. Median confidence is ~0.91-0.94 a
 below 0.6. Note from `confidence.md`: confidence is a heuristic and tends to be somewhat lower for
 higher-propensity customers.
 
+## Test-set predictions (deliverable I): one step, after the hour-18 freeze
+
+```bash
+python -m models.predict --test-predictions
+```
+
+- Writes `predictions/test_predictions.csv`: the 3,000 test-split customers x 4 products = 12,000 rows, with the
+  same columns as `propensity_scores.csv` (split = `test`, model_version `gpXX-lgbm-v1`).
+- Uses the already-trained models in `artifacts/`; it does not retrain and does not read test labels. Takes a
+  few seconds.
+- Run it **once**, after the freeze and after the final rebuild above. It refuses to overwrite an existing file;
+  `--force` only if the team agrees to regenerate.
+- Dry-run checked: the output equals the test rows of `propensity_scores.csv` exactly.
+- It contains scores only. If the submission also needs the final status (RECOMMENDED / RULED_OUT / ...), run the
+  rules gate / recommender over this file.
+
 ## API
 ```python
 from models.predict import Scorer
