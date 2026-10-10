@@ -77,9 +77,17 @@ warnings.filterwarnings("ignore", message=".*eval_set.*deprecated", category=War
 # =============================================================================
 # Data
 # =============================================================================
+def require_columns(df: pd.DataFrame, cols, what: str = "features") -> None:
+    """Fail early with a clear message if input columns are missing (idea adapted from Teja's version)."""
+    missing = [c for c in dict.fromkeys(cols) if c not in df.columns]
+    if missing:
+        raise ValueError(f"Missing columns in {what}: {missing}")
+
+
 def load(data_dir: Path, features_csv: Path, product: str) -> pd.DataFrame:
     """All customers' features + split + (applicable, take_up) for one product."""
     f = pd.read_csv(features_csv)
+    require_columns(f, ["customer_id"] + FEATURES[product], f"features ({features_csv})")
     lab = pd.read_csv(data_dir / "labels_takeup.csv", usecols=["customer_id", "product_id", "applicable", "take_up"])
     lab = lab[lab["product_id"] == product].drop(columns="product_id")
     spl = pd.read_csv(data_dir / "splits.csv")

@@ -107,3 +107,11 @@ def test_threshold_respects_cap_and_ties():
     assert t["val_share_recommended"] <= 0.2
     t = T.choose_threshold(y, p, max_share=0.4)
     assert t["val_share_recommended"] <= 0.4 and t["threshold"] in (0.9, 0.8, 0.7)
+
+
+def test_scorer_missing_column_gives_clear_error(pipeline):
+    """Adapted from Teja's version: the API scorer rejects rows with missing columns instead of a KeyError."""
+    rows = pipeline["feats"].head(3).drop(columns=["annual_mileage", "region"])
+    with pytest.raises(ValueError, match=r"Missing columns in features passed to Scorer") as err:
+        pipeline["scorer"].score(rows)
+    assert "annual_mileage" in str(err.value) and "region" in str(err.value)
