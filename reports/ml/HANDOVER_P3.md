@@ -5,7 +5,8 @@
 ```bash
 python data/generate_synthetic.py            # data/generated/
 python -m models.txn_classifier              # artifacts/txn_categories_pred.csv
-python -m models.features_standin            # artifacts/features.csv (predicted categories)
+python -m pipeline.features                  # artifacts/features.csv (P1; predicted categories)
+python -m pipeline.customer360               # artifacts/customer360.csv (FR1 view for the dashboard)
 python -m models.propensity --product all    # main models + calibrators
 python -m models.confidence --product all    # bootstrap models
 python -m models.reason_codes_ml             # train percentiles for reason codes
@@ -15,6 +16,9 @@ python -m models.thresholds                  # artifacts/thresholds.json
 
 Run them in this order. `models.propensity` also writes a v0 placeholder scores file; `models.predict --all`
 overwrites it with the real v1 file.
+
+Features come from P1's `pipeline.features`. The earlier P2 stand-in (`models/features_standin.py`) is kept only
+as a cross-check: on the full data both produce a byte-identical `features.csv`, so every ML result is the same.
 
 ## `artifacts/propensity_scores.csv`
 One row per customer x product (GP01-GP04), **all** customers and splits (80,000 rows).
