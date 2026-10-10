@@ -109,3 +109,9 @@ def test_api_memory_flow(db):
         assert c.get("/responses").json()["responses"][0]["customer_id"] == "C23268"
         assert c.post("/customers/C23268/responses", json={"product_id": "GP01", "response": "maybe"}).status_code == 422
         assert c.post("/customers/NOPE/responses", json={"product_id": "GP01", "response": "interested"}).status_code == 404
+
+
+def test_reading_never_creates_the_database(db):
+    assert M.history("C10001") == [] and M.latest("C10001") == {}
+    out, changes = M.apply(make_rec(), now=NOW)
+    assert changes == [] and not db.exists()

@@ -50,6 +50,8 @@ def record(customer_id: str, product_id: str, response: str, when: Optional[date
 
 
 def history(customer_id: Optional[str] = None, path: Optional[Path] = None, limit: int = 1000) -> list[dict]:
+    if not Path(path or DB_PATH).exists():          # reading never creates the database
+        return []
     q, args = "SELECT customer_id, product_id, response, created_at FROM responses", ()
     if customer_id:
         q, args = q + " WHERE customer_id = ?", (customer_id,)
