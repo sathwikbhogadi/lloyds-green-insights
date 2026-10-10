@@ -20,6 +20,12 @@ Endpoints
                                                 separately for CO2e, energy, paper and digital adoption
   GET /business/segments?product=GP01&by=region top segments (region / age_band / income_band) for a product
   GET /business/contacts?product=GP01&sort=propensity   ranked contact list of RECOMMENDED customers
+  POST /customers/{customer_id}/responses       record "interested" / "not_now" / "not_interested" for a product
+  GET  /customers/{customer_id}/responses       that customer's response history
+  GET  /customers/{customer_id}/memory          recommendation before vs after memory, and what changed
+  GET  /responses?limit=50                      latest responses across customers (firm follow-up list)
+  Memory (optional extension) only reorders suggestions and withholds actions during a cool-down; it never
+  changes status, propensity, confidence, reason codes or impact. ?memory=false shows the raw recommendation.
 
 Business endpoints read artifacts/results.db (python -m engine.recommender, P3).
 
@@ -39,6 +45,7 @@ from typing import Any, Optional
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 
 import config as C
 
@@ -153,7 +160,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="Green Customer Insights API", version="1.0",
               description="Recommendations (ML + rules + carbon engine) and grounded explanations per customer.",
               lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"], allow_headers=["*"])
 
 
 def _recommendation(customer_id: str):
@@ -362,14 +369,64 @@ def business_segments(product: str = Query(..., pattern="^GP0[1-4]$"),
             "impact_label": IMPACT_LABEL, "source": "artifacts/results.db (engine.recommender, P3)"}
 
 
+def _with_memory(rec, memory: bool):
+    if not memory:
+        return rec, []
+    from engine import memory as M
+    return M.apply(rec)
+
+
 @app.get("/customers/{customer_id}/recommendation")
-def get_recommendation(customer_id: str) -> dict[str, Any]:
-    return _recommendation(customer_id).model_dump(mode="json")
+def get_recommendation(customer_id: str, memory: bool = True) -> dict[str, Any]:
+    rec, _ = _with_memory(_recommendation(customer_id), memory)
+    return rec.model_dump(mode="json")
+
+
+class ResponseIn(BaseModel):
+    product_id: str
+    response: str
+
+
+@app.post("/customers/{customer_id}/responses")
+def post_response(customer_id: str, body: ResponseIn) -> dict[str, Any]:
+    from engine import memory as M
+    rec = _recommendation(customer_id)                       # 404 for unknown customers
+    try:
+        return M.record(rec.customer_id, body.product_id, body.response)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+
+
+@app.get("/customers/{customer_id}/responses")
+def get_responses(customer_id: str) -> dict[str, Any]:
+    from engine import memory as M
+    rec = _recommendation(customer_id)
+    return {"customer_id": rec.customer_id, "responses": M.history(rec.customer_id)}
+
+
+@app.get("/customers/{customer_id}/memory")
+def get_memory(customer_id: str) -> dict[str, Any]:
+    """Show how the recommendation changes as memory builds (before vs after)."""
+    from engine import memory as M
+    raw = _recommendation(customer_id)
+    adapted, changes = M.apply(raw)
+    view = lambda r: [{"product_id": o.product_id, "status": o.status.value, "propensity": o.propensity,  # noqa: E731
+                       "action": o.action} for o in r.opportunities]
+    return {"customer_id": raw.customer_id, "responses": list(M.latest(raw.customer_id).values()),
+            "before": view(raw), "after": view(adapted), "changes": changes,
+            "rule": "Memory may reorder suggestions and withhold actions during a cool-down; it never changes "
+                    "status, propensity, confidence, reason codes or impact."}
+
+
+@app.get("/responses")
+def list_responses(limit: int = Query(50, ge=1, le=1000)) -> dict[str, Any]:
+    from engine import memory as M
+    return {"responses": M.history(limit=limit)}
 
 
 @app.get("/customers/{customer_id}/insights")
-def get_insights(customer_id: str, use_llm: bool = True) -> dict[str, Any]:
-    rec = _recommendation(customer_id)
+def get_insights(customer_id: str, use_llm: bool = True, memory: bool = True) -> dict[str, Any]:
+    rec, _ = _with_memory(_recommendation(customer_id), memory)
     customer_id = rec.customer_id
     t0 = time.time()
     if use_llm:
