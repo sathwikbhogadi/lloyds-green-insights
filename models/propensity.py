@@ -18,6 +18,7 @@ import joblib
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from models.confidence import compute_confidence
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 
@@ -235,6 +236,13 @@ def process_product(product_id: str, base_dir: Path):
     
     prop_uncal = raw_lgb.predict_proba(X_all)[:, 1]
     prop = calibrated_lgb.predict_proba(X_all)[:, 1]
+    lr_prob_all = lr_model.predict_proba(X_all)[:, 1]
+    
+    conf_df = compute_confidence(
+        pd.Series(prop, index=X_all.index),
+        pd.Series(lr_prob_all, index=X_all.index),
+        X_all
+    )
     
     scores = pd.DataFrame({
         "customer_id": df.index,
@@ -242,13 +250,13 @@ def process_product(product_id: str, base_dir: Path):
         "split": df["split"],
         "propensity": prop,
         "propensity_uncalibrated": prop_uncal,
-        "confidence": 0.8,
-        "agreement": 0.8,
-        "completeness": 1.0,
+        "confidence": conf_df["confidence"],
+        "agreement": conf_df["agreement"],
+        "completeness": conf_df["completeness"],
         "reason_codes": "",
         "data_quality_codes": "",
         "evidence_json": "[]",
-        "model_version": f"{product_id.lower()}-lgbm-v0"
+        "model_version": f"{product_id.lower()}-lgbm-v1"
     })
     
     return scores
