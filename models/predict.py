@@ -37,6 +37,14 @@ COLUMNS = ["customer_id", "product_id", "split", "propensity", "propensity_uncal
            "agreement", "completeness", "reason_codes", "data_quality_codes", "evidence_json", "model_version"]
 
 
+# Every column the scorer reads: model inputs, reason-code conditions/evidence, completeness flags.
+REQUIRED_COLUMNS = list(dict.fromkeys(
+    ["customer_id", "months_observed", "has_vehicle", "fuel_type", "vehicle_age", "has_vehicle_loan", "has_mortgage",
+     "region", "paper_statements_last_month", "sustainability_pref_ord", "spend_fuel_12m", *R.ENERGY_SPEND,
+     *[c for c in {*R.HIGH_Q.values(), *R.LOW_Q.values()} if c != "energy_spend_12m"],
+     *[c for cols in P.FEATURES.values() for c in cols]]))
+
+
 class Scorer:
     def __init__(self, model_dir: Path = P.MODEL_DIR, features_csv: Path | None = P.ARTIFACTS / "features.csv"):
         self.models = {p: joblib.load(model_dir / f"{p}_lgbm.joblib") for p in P.FEATURES}
@@ -73,6 +81,7 @@ class Scorer:
         })
 
     def score(self, f: pd.DataFrame) -> pd.DataFrame:
+        P.require_columns(f, REQUIRED_COLUMNS, "features passed to Scorer")
         f = f.reset_index(drop=True)
         return pd.concat([self.score_product(f, p) for p in P.FEATURES], ignore_index=True)
 

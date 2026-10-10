@@ -83,3 +83,13 @@ def test_list_columns_are_json_and_never_nan(gp04):
         assert parsed.map(lambda v: isinstance(v, list)).all(), col
         if registry is not None:
             assert {c for codes in parsed for c in codes} <= set(registry), col
+
+
+def test_missing_feature_column_gives_clear_error(small, tmp_path):
+    """Adapted from Teja's version: a features file without a required column fails with a clear message."""
+    data, feats = small
+    bad = tmp_path / "features_missing.csv"
+    pd.read_csv(feats).drop(columns=["annual_mileage"]).to_csv(bad, index=False)
+    with pytest.raises(ValueError, match=r"Missing columns in features.*annual_mileage"):
+        P.load(data, bad, "GP01")
+    P.load(data, bad, "GP04")          # GP04 does not use annual_mileage, so it still loads

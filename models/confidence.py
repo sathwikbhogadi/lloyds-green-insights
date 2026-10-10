@@ -251,6 +251,10 @@ def write_reports(results: dict, args):
         f"{n_sig_alt} of 4 products, below the pass rule.",
         f"- **Decision:** the original formula passes the like-for-like rule ({n_sig} of 4 products), so we kept it, "
         "as agreed in advance (time-boxed; no third formula tried).",
+        "- **Alternative considered (not adopted): model-type disagreement**, suggested by Teja: `agreement = 1 - "
+        "|p_LightGBM - p_logreg|`. It is a genuinely different signal (uncertainty about the model's form rather than "
+        "sampling noise), but it was not adopted: it is unvalidated, an absolute probability gap has the same "
+        "propensity-level effect we found above, and we had committed in advance not to try a third formula.",
         *[f"- **{p} showed no like-for-like signal:** within propensity quintiles its higher-confidence half did "
           "not have lower Brier than its lower-confidence half, so for this product the agreement part of "
           "confidence is not supported by the validation data." for p, r in results.items()
