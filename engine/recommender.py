@@ -13,8 +13,9 @@ Status logic:
                              and confidence >= threshold[pid]; else
                              NOT_RECOMMENDED
 
-Thresholds: artifacts/thresholds.json (Teja) when present; the 0.5/0.4 constants
-are FALLBACK ONLY — base rates are 5-20%, so 0.5 would recommend almost nobody.
+Thresholds: artifacts/thresholds.json (models.thresholds, ML split) when
+present; the 0.5 constant is FALLBACK ONLY and prints a loud WARNING —
+base rates are 5-20%, so 0.5 would recommend almost nobody.
 
 Scorer: artifacts/propensity_scores.csv (Nohith, models.propensity). Columns:
   customer_id, product_id, split, propensity, propensity_uncalibrated,
@@ -28,7 +29,7 @@ results.db (handoff to P4 LLM + P5 product):
   opportunities    one row per customer x product, flattened incl. split,
                    region, age, income_band_ord, emissions_status, energy_kwh,
                    energy_status, paper_sheets, digital_adoption,
-                   expected_emissions_kg_co2e
+                   emissions_kg_co2e, expected_kg_co2e_weighted
   run_meta         one key/value row per run (what produced this db)
 
 Run: python -m engine.recommender --data data/generated
@@ -98,13 +99,23 @@ def load_thresholds(path: Path | str | None = None) -> dict[str, tuple[float, fl
     Tolerated legacy shapes: per-product dicts at top level
     ({"GP01": {"propensity": 0.1}}) or a flat {"propensity": ..., "confidence": ...}.
     min_confidence always comes from CONFIDENCE_MIN (global).
+
+    Missing or unparseable file: LOUD warning on stderr and fallback to
+    RECOMMEND_THRESHOLD=0.5 — never silently.
     """
     p = Path(path) if path else THRESHOLDS_PATH
     raw: dict = {}
-    if p.exists():
+    if not p.exists():
+        print(f"WARNING: thresholds file MISSING at {p} — falling back to "
+              f"RECOMMEND_THRESHOLD={RECOMMEND_THRESHOLD} for every product. "
+              f"Run `python -m models.thresholds` first.", file=sys.stderr)
+    else:
         try:
             raw = json.loads(p.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+        except (OSError, json.JSONDecodeError) as e:
+            print(f"WARNING: thresholds file UNREADABLE at {p} ({e}) — "
+                  f"falling back to RECOMMEND_THRESHOLD={RECOMMEND_THRESHOLD} "
+                  f"for every product.", file=sys.stderr)
             raw = {}
     flat_p = float(raw.get("propensity", RECOMMEND_THRESHOLD))
     products = raw.get("products") if isinstance(raw.get("products"), dict) else {}
@@ -242,6 +253,10 @@ def recommend_one(facts: dict[str, Any],
                     action = None
 
         dq = sorted({*v.data_quality_codes, *score_dq})
+        if v.needs_human_review:
+            # contract invariant: a review-flagged opportunity never carries
+            # an automated action — a human decides, not the engine
+            action = None
         opportunities.append(OpportunityResult(
             opportunity=v.opportunity,
             product_id=pid,
@@ -311,7 +326,6 @@ CREATE TABLE IF NOT EXISTS opportunities (
     reason_codes      TEXT NOT NULL,
     data_quality_codes TEXT NOT NULL,
     emissions_status  TEXT,
-    expected_emissions_kg_co2e REAL,
     emissions_kg_co2e  REAL,
     expected_kg_co2e_weighted REAL,
     energy_kwh        REAL,
@@ -378,7 +392,7 @@ def write_results_db(recs: Iterator[CustomerRecommendation],
                             else None)
                 con.execute(
                     "INSERT OR REPLACE INTO opportunities VALUES "
-                    "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (rec.customer_id, op.product_id, op.opportunity.value,
                      op.status.value,
                      m.get("split"), m.get("region"), m.get("age"),
@@ -389,7 +403,6 @@ def write_results_db(recs: Iterator[CustomerRecommendation],
                      json.dumps(op.reason_codes),
                      json.dumps(op.data_quality_codes),
                      em.status if em else None,
-                     em_kg,
                      em_kg,
                      weighted,
                      _val(en),
@@ -490,13 +503,18 @@ def main() -> None:
     ap.add_argument("--limit", type=int, default=0,
                     help="only first N customers (0 = all)")
     ap.add_argument("--db", type=Path, default=C.ROOT / "artifacts" / "results.db")
+    ap.add_argument("--export-test", type=Path, nargs="?",
+                    const=C.ROOT / "predictions" / "test_recommendations.csv",
+                    default=None,
+                    help="also write test-split rows to CSV "
+                         "(default path predictions/test_recommendations.csv); "
+                         "run ONCE at the hour-18 freeze")
     args = ap.parse_args()
 
     if not args.features.exists():
         sys.exit(f"features.csv not found: {args.features}\n"
                  f"Produce it first:\n"
-                 f"  python -m models.txn_classifier --data {args.data}\n"
-                 f"  python -m models.features_standin --data {args.data}")
+                 f"  python -m pipeline.features --data {args.data}")
 
     from engine.inputs import load_features
     frame = load_features(args.features, data_dir=args.data)
@@ -523,8 +541,9 @@ def main() -> None:
                         sorted(thresholds.items()))
     print(f"thresholds (propensity/confidence): {src_txt or 'FALLBACK 0.5/0.4'}")
     scorer = load_scorer(args.scores)
-    print(f"scorer: {'loaded ' + str(args.scores) if scorer else 'none '
-                                                               '(INSUFFICIENT_DATA for gate-passing)'}")
+    scorer_msg = (f"loaded {args.scores}" if scorer
+                  else "none (INSUFFICIENT_DATA for gate-passing)")
+    print(f"scorer: {scorer_msg}")
     gen_at = datetime.now()
 
     def _stream() -> Iterator[CustomerRecommendation]:
@@ -542,6 +561,7 @@ def main() -> None:
         "thresholds_source": (str(args.thresholds)
                               if args.thresholds.exists() else "fallback"),
         "thresholds_json": json.dumps({k: list(v) for k, v in thresholds.items()}),
+        "confidence_min": str(CONFIDENCE_MIN),
         "totals_label": ("sums are MAXIMUM POTENTIAL if every eligible "
                          "customer switched; dashboard headline should be "
                          "expected impact = propensity x impact "
@@ -557,10 +577,31 @@ def main() -> None:
 
     con = sqlite3.connect(args.db)
     try:
+        if args.export_test:
+            args.export_test.parent.mkdir(parents=True, exist_ok=True)
+            trows = con.execute(
+                "SELECT customer_id, product_id, status, action, propensity, "
+                "confidence, needs_human_review, rule_out_codes, reason_codes, "
+                "data_quality_codes, emissions_kg_co2e, "
+                "expected_kg_co2e_weighted, energy_kwh, paper_sheets, "
+                "digital_adoption, impact_json, payload "
+                "FROM opportunities WHERE split='test' "
+                "ORDER BY customer_id, product_id").fetchall()
+            cols = ["customer_id", "product_id", "status", "action",
+                    "propensity", "confidence", "needs_human_review",
+                    "rule_out_codes", "reason_codes", "data_quality_codes",
+                    "emissions_kg_co2e", "expected_kg_co2e_weighted",
+                    "energy_kwh", "paper_sheets", "digital_adoption",
+                    "impact_json", "payload"]
+            pd.DataFrame(trows, columns=cols).to_csv(args.export_test,
+                                                     index=False)
+            print(f"test-split export: {len(trows)} rows -> "
+                  f"{args.export_test}  (freeze deliverable — do not "
+                  f"regenerate without team agreement)")
         rows = con.execute(
             "SELECT product_id, status, COUNT(*), "
             "ROUND(AVG(COALESCE(propensity,-1)),3), "
-            "ROUND(SUM(COALESCE(expected_emissions_kg_co2e,0)),1), "
+            "ROUND(SUM(COALESCE(emissions_kg_co2e,0)),1), "
             "ROUND(SUM(COALESCE(expected_kg_co2e_weighted,0)),1) "
             "FROM opportunities GROUP BY product_id, status "
             "ORDER BY product_id, status").fetchall()
