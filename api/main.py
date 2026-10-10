@@ -14,6 +14,13 @@ Endpoints
   GET /customers/{customer_id}/recommendation   CustomerRecommendation JSON (contracts/schema.py)
   GET /customers/{customer_id}/insights         recommendation + LLM explanation
         ?use_llm=false                          skip Gemini, use the deterministic template
+  GET /customers/{customer_id}/profile          Customer 360 view (FR1), from artifacts/customer360.csv
+  GET /business/summary?split=                  FR6 headline numbers: customers analysed, opportunities by product
+                                                and status, expected + maximum-potential impact, reported
+                                                separately for CO2e, energy, paper and digital adoption
+  GET /business/segments?product=GP01&by=region top segments (region / age_band / income_band) for a product
+
+Business endpoints read artifacts/results.db (python -m engine.recommender, P3).
 
 Run (from the repo root, after the rebuild in reports/ml/HANDOVER_P3.md):
   uvicorn api.main:app --port 8000          then open http://127.0.0.1:8000/docs
@@ -44,6 +51,71 @@ logger = logging.getLogger("api")
 DATA_DIR = C.GENERATED_DIR
 STATE: dict[str, Any] = {"ready": False, "error": None, "warmup_seconds": None}
 REBUILD_HINT = "Run the rebuild in reports/ml/HANDOVER_P3.md (data -> features -> models -> scores) first."
+C360_CSV = C.ROOT / "artifacts" / "customer360.csv"
+RESULTS_DB = C.ROOT / "artifacts" / "results.db"
+INCOME_NAMES = {0: "<20k", 1: "20-35k", 2: "35-50k", 3: "50-75k", 4: "75-100k", 5: "100k+"}
+# What energy_kwh means differs by product, so energy is never summed across products.
+ENERGY_MEANING = {
+    "GP01": "extra electricity needed to charge the EV (added demand, not a saving)",
+    "GP02": "household energy saved by the upgrades",
+    "GP03": "solar electricity generated and used in the home",
+}
+IMPACT_LABEL = ("All impact figures are modelled estimates per year (GHG Protocol project-level avoided emissions; "
+                "see reports/carbon/methodology.md), not measurements. 'expected' = propensity x impact, summed over "
+                "RECOMMENDED opportunities (headline). 'max_potential' = impact if every RECOMMENDED customer adopted. "
+                "Digital adoption is reported separately and is not a carbon reduction.")
+PROFILE_SECTIONS = {
+    "identity": ["customer_id", "postcode", "region", "customer_since", "tenure_months", "months_observed"],
+    "demographics": ["age", "income_band", "home_owner", "has_solar_pv", "sustainability_preference", "digital_usage"],
+    "vehicle": ["has_vehicle", "vehicle_type", "fuel_type", "vehicle_age", "annual_mileage"],
+    "products": ["active_products", "n_products", "has_mortgage", "has_vehicle_loan", "has_investments",
+                 "holds_gp01", "holds_gp02", "holds_gp03"],
+    "spend_12m_gbp": ["spend_fuel_12m", "spend_electricity_12m", "spend_gas_12m", "spend_public_transport_12m",
+                      "spend_home_improvement_12m", "spend_automotive_12m", "spend_utilities_12m", "fuel_txn_count_12m"],
+    "energy": ["elec_kwh_12m", "gas_kwh_12m", "energy_months_observed"],
+    "digital": ["digital_usage_ord", "paper_statements_last_month", "paper_statements_12m", "digital_txn_mean",
+                "branch_visits_mean"],
+    "data_quality_flags": ["flag_missing_energy", "flag_missing_mileage", "flag_missing_pref", "flag_thin_history",
+                           "flag_missing_demographics", "flag_conflict_ev_fuel"],
+    "data_timestamps": ["last_transaction_date", "last_energy_month", "last_digital_month", "vehicles_as_of"],
+}
+_FILE_CACHE: dict[str, tuple[float, Any]] = {}
+
+
+def _cached_file(path, loader):
+    """Load a file once; reload automatically if it is rebuilt (mtime changes)."""
+    if not path.exists():
+        raise HTTPException(503, f"{path.relative_to(C.ROOT)} not found. {REBUILD_HINT}"
+                            + (" Then run: python -m engine.recommender" if path == RESULTS_DB else
+                               " Then run: python -m pipeline.customer360" if path == C360_CSV else ""))
+    mtime = path.stat().st_mtime
+    hit = _FILE_CACHE.get(str(path))
+    if hit is None or hit[0] != mtime:
+        hit = (mtime, loader(path))
+        _FILE_CACHE[str(path)] = hit
+    return hit[1]
+
+
+def _clean(v):
+    """JSON-safe scalar: NaN -> None, numpy -> python."""
+    if v is None or (isinstance(v, float) and v != v):
+        return None
+    return v.item() if hasattr(v, "item") else v
+
+
+def _opportunities() -> pd.DataFrame:
+    import sqlite3
+
+    def load(path):
+        with sqlite3.connect(path) as con:
+            df = pd.read_sql("SELECT customer_id, product_id, opportunity, status, split, region, age, "
+                             "income_band_ord, propensity, confidence, needs_human_review, emissions_status, "
+                             "emissions_kg_co2e, energy_kwh, energy_status, paper_sheets, digital_adoption "
+                             "FROM opportunities", con)
+            meta = dict(con.execute("SELECT key, value FROM run_meta").fetchall())
+        df.attrs["run_meta"] = meta
+        return df
+    return _cached_file(RESULTS_DB, load)
 
 
 def _warm_up() -> None:
@@ -138,6 +210,107 @@ def scenario_customers(scenario: str, limit: int = Query(20, ge=1, le=1000)) -> 
     if g.empty:
         raise HTTPException(404, f"Unknown scenario '{scenario}'. Known: {sorted(sc['scenario'].unique())}")
     return {"scenario": scenario, "count": int(len(g)), "customers": g.head(limit).to_dict("records")}
+
+
+@app.get("/customers/{customer_id}/profile")
+def get_profile(customer_id: str) -> dict[str, Any]:
+    c360 = _cached_file(C360_CSV, lambda path: pd.read_csv(path).set_index("customer_id", drop=False))
+    if customer_id not in c360.index:
+        raise HTTPException(404, f"Unknown customer_id '{customer_id}'")
+    row = c360.loc[customer_id]
+    out = {sec: {c: _clean(row[c]) for c in cols if c in row.index} for sec, cols in PROFILE_SECTIONS.items()}
+    if isinstance(out["products"].get("active_products"), str):
+        import json
+        out["products"]["active_products"] = json.loads(out["products"]["active_products"])
+    return {"customer_id": customer_id, "data_cutoff": C.CUTOFF_DATE.isoformat(),
+            "source": "artifacts/customer360.csv (pipeline.customer360, FR1)", **out}
+
+
+def _impact_block(rec: pd.DataFrame, value_col: str, ok_col: Optional[str] = None) -> dict[str, Any]:
+    v = rec[value_col]
+    ok = v.notna() if ok_col is None else (rec[ok_col] == "OK") & v.notna()
+    return {"expected": round(float((rec.loc[ok, "propensity"] * v[ok]).sum()), 1),
+            "max_potential": round(float(v[ok].sum()), 1),
+            "opportunities_with_estimate": int(ok.sum()),
+            "opportunities_insufficient_data": int((~ok).sum())}
+
+
+@app.get("/business/summary")
+def business_summary(split: Optional[str] = Query(None, pattern="^(train|val|test)$")) -> dict[str, Any]:
+    df = _opportunities()
+    meta = df.attrs.get("run_meta", {})
+    if split:
+        df = df[df["split"] == split]
+    products, totals = {}, {"emissions_kg_co2e": {"expected": 0.0, "max_potential": 0.0},
+                            "paper_sheets": {"expected": 0.0, "max_potential": 0.0},
+                            "digital_adoption_accounts": {"expected": 0.0, "max_potential": 0.0}}
+    for pid, g in df.groupby("product_id"):
+        rec = g[g["status"] == "RECOMMENDED"]
+        block = {
+            "opportunity": g["opportunity"].iloc[0],
+            "status_counts": {k: int(v) for k, v in g["status"].value_counts().items()},
+            "eligible": int((g["status"] != "RULED_OUT").sum()),
+            "recommended": int(len(rec)),
+            "recommended_mean_propensity": _clean(round(rec["propensity"].mean(), 4)) if len(rec) else None,
+            "recommended_mean_confidence": _clean(round(rec["confidence"].mean(), 4)) if len(rec) else None,
+            "needs_human_review": int(g["needs_human_review"].sum()),
+            "impact": {"emissions_kg_co2e_per_year": _impact_block(rec, "emissions_kg_co2e", "emissions_status")},
+        }
+        if pid in ENERGY_MEANING:
+            block["impact"]["energy_kwh_per_year"] = {**_impact_block(rec, "energy_kwh", "energy_status"),
+                                                      "meaning": ENERGY_MEANING[pid]}
+        if pid == "GP04":
+            block["impact"]["paper_sheets_per_year"] = _impact_block(rec, "paper_sheets")
+            block["impact"]["digital_adoption_accounts"] = {
+                **_impact_block(rec, "digital_adoption"),
+                "note": "accounts switching to digital statements; not a carbon reduction"}
+            for key, src in (("paper_sheets", "paper_sheets_per_year"),
+                             ("digital_adoption_accounts", "digital_adoption_accounts")):
+                for k in ("expected", "max_potential"):
+                    totals[key][k] += block["impact"][src][k]
+        for k in ("expected", "max_potential"):
+            totals["emissions_kg_co2e"][k] += block["impact"]["emissions_kg_co2e_per_year"][k]
+        products[pid] = block
+    totals = {k: {kk: round(vv, 1) for kk, vv in v.items()} for k, v in totals.items()}
+    totals["energy_kwh"] = "not summed across products: the meaning differs (see each product)"
+    return {
+        "split": split or "all", "data_cutoff": meta.get("data_cutoff"), "generated_at": meta.get("generated_at"),
+        "customers_analysed": int(df["customer_id"].nunique()), "opportunities_analysed": int(len(df)),
+        "recommended_total": int((df["status"] == "RECOMMENDED").sum()),
+        "needs_human_review_total": int(df["needs_human_review"].sum()),
+        "products": products, "impact_totals_per_year": totals, "impact_label": IMPACT_LABEL,
+        "source": "artifacts/results.db (engine.recommender, P3)",
+    }
+
+
+@app.get("/business/segments")
+def business_segments(product: str = Query(..., pattern="^GP0[1-4]$"),
+                      by: str = Query("region", pattern="^(region|age_band|income_band)$"),
+                      split: Optional[str] = Query(None, pattern="^(train|val|test)$"),
+                      top: int = Query(10, ge=1, le=50)) -> dict[str, Any]:
+    df = _opportunities()
+    df = df[(df["product_id"] == product) & (df["status"] != "RULED_OUT")]
+    if split:
+        df = df[df["split"] == split]
+    if by == "age_band":
+        key = pd.cut(df["age"], [0, 34.5, 54.5, 200], labels=["18-34", "35-54", "55+"]).astype(object)
+    elif by == "income_band":
+        key = df["income_band_ord"].map(INCOME_NAMES)
+    else:
+        key = df["region"]
+    df = df.assign(segment=key.fillna("missing"),
+                   expected_kg=(df["propensity"] * df["emissions_kg_co2e"]).where(df["status"] == "RECOMMENDED"))
+    rows = []
+    for seg, g in df.groupby("segment"):
+        n_rec = int((g["status"] == "RECOMMENDED").sum())
+        rows.append({"segment": seg, "eligible": int(len(g)), "recommended": n_rec,
+                     "recommended_share": round(n_rec / len(g), 4),
+                     "mean_propensity": _clean(round(g["propensity"].mean(), 4)),
+                     "expected_kg_co2e_per_year": round(float(g["expected_kg"].sum()), 1)})
+    rows.sort(key=lambda r: (r["expected_kg_co2e_per_year"], r["recommended"]), reverse=True)
+    return {"product": product, "by": by, "split": split or "all", "segments_total": len(rows),
+            "top_segments": rows[:top], "ranking": "by expected kg CO2e per year among RECOMMENDED customers",
+            "impact_label": IMPACT_LABEL, "source": "artifacts/results.db (engine.recommender, P3)"}
 
 
 @app.get("/customers/{customer_id}/recommendation")

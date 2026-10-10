@@ -71,3 +71,48 @@ def test_customers_paging_and_validation(client):
     page = client.get("/customers", params={"split": "test", "limit": 5, "offset": 10}).json()
     assert page["total"] == 3000 and len(page["customers"]) == 5
     assert client.get("/customers", params={"split": "bogus"}).status_code == 422
+
+
+HAS_C360 = (ROOT / "artifacts" / "customer360.csv").exists()
+HAS_DB = (ROOT / "artifacts" / "results.db").exists()
+
+
+@pytest.mark.skipif(not HAS_C360, reason="needs artifacts/customer360.csv (python -m pipeline.customer360)")
+def test_profile_customer360(client):
+    r = client.get("/customers/C10001/profile")
+    assert r.status_code == 200
+    p = r.json()
+    for section in ("identity", "demographics", "vehicle", "products", "spend_12m_gbp", "energy", "digital",
+                    "data_quality_flags", "data_timestamps"):
+        assert section in p, section
+    assert isinstance(p["products"]["active_products"], list)
+    assert client.get("/customers/NOPE/profile").status_code == 404
+
+
+@pytest.mark.skipif(not HAS_DB, reason="needs artifacts/results.db (python -m engine.recommender)")
+def test_business_summary_is_consistent(client):
+    s = client.get("/business/summary").json()
+    assert s["customers_analysed"] == 20000 and s["opportunities_analysed"] == 80000
+    prods = s["products"]
+    assert set(prods) == {"GP01", "GP02", "GP03", "GP04"}
+    assert sum(p["recommended"] for p in prods.values()) == s["recommended_total"]
+    em = [p["impact"]["emissions_kg_co2e_per_year"] for p in prods.values()]
+    assert s["impact_totals_per_year"]["emissions_kg_co2e"]["expected"] == pytest.approx(sum(e["expected"] for e in em), abs=1)
+    for e in em:
+        assert 0 <= e["expected"] <= e["max_potential"]
+    assert isinstance(s["impact_totals_per_year"]["energy_kwh"], str)        # deliberately not summed
+    assert "not a carbon reduction" in prods["GP04"]["impact"]["digital_adoption_accounts"]["note"]
+    assert "estimate" in s["impact_label"]
+    val = client.get("/business/summary", params={"split": "val"}).json()
+    assert val["customers_analysed"] == 3000
+
+
+@pytest.mark.skipif(not HAS_DB, reason="needs artifacts/results.db (python -m engine.recommender)")
+def test_business_segments(client):
+    g = client.get("/business/segments", params={"product": "GP03", "by": "region", "top": 5}).json()
+    vals = [r["expected_kg_co2e_per_year"] for r in g["top_segments"]]
+    assert len(vals) == 5 and vals == sorted(vals, reverse=True)
+    for by in ("age_band", "income_band"):
+        assert client.get("/business/segments", params={"product": "GP01", "by": by}).status_code == 200
+    assert client.get("/business/segments", params={"product": "GP09"}).status_code == 422
+    assert client.get("/business/segments", params={"product": "GP01", "by": "postcode"}).status_code == 422
