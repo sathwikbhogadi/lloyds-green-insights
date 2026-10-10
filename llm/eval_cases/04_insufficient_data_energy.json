@@ -1,0 +1,24 @@
+{
+    "_description": "INSUFFICIENT_DATA — missing energy data, cannot estimate EV or home impact",
+    "recommendation": {
+        "customer_id": "C20003",
+        "data_cutoff": "2026-03-31",
+        "data_timestamps": {"transactions": "2026-03-30", "energy_usage": null, "vehicles": "2026-03-31"},
+        "generated_at": "2026-10-10T09:00:00",
+        "opportunities": [{
+            "opportunity": "GREEN_HOME", "product_id": "GP02", "status": "INSUFFICIENT_DATA",
+            "data_quality_codes": ["MISSING_ENERGY_DATA"],
+            "evidence": [],
+            "impact": [{"metric": "emissions_kg_co2e", "value": null, "unit": "kg CO2e",
+                        "status": "INSUFFICIENT_DATA",
+                        "formula": "gas_kwh * saving_share * gas_factor + elec_kwh * saving_share * grid_factor",
+                        "inputs": {"gas_kwh": null, "electricity_kwh": null},
+                        "factors": [], "assumptions": []}],
+            "action": null
+        }]
+    },
+    "expected": {
+        "must_show": [],
+        "must_not_show": ["GREEN_HOME"]
+    }
+}

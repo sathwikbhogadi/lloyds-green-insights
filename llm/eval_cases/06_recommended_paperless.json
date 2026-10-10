@@ -1,0 +1,39 @@
+{
+    "_description": "RECOMMENDED Paperless Banking — simple digital switch",
+    "recommendation": {
+        "customer_id": "C20005",
+        "data_cutoff": "2026-03-31",
+        "data_timestamps": {"transactions": "2026-03-30", "digital_usage": "2026-03-01"},
+        "generated_at": "2026-10-10T09:00:00",
+        "opportunities": [{
+            "opportunity": "PAPERLESS", "product_id": "GP04", "status": "RECOMMENDED",
+            "propensity": 0.78, "confidence": 0.82,
+            "reason_codes": ["PAPER_STATEMENTS", "HIGH_DIGITAL_ACTIVITY", "LOW_BRANCH_USE"],
+            "evidence": [
+                {"code": "PAPER_STATEMENTS", "feature": "paper_statements_12m", "value": 12,
+                 "unit": "statements", "source_table": "digital_usage",
+                 "period_start": "2025-04-01", "period_end": "2026-03-31"},
+                {"code": "HIGH_DIGITAL_ACTIVITY", "feature": "digital_transactions_monthly",
+                 "value": 45, "unit": "transactions/month", "comparison": "top 20% of customers",
+                 "source_table": "digital_usage"}
+            ],
+            "impact": [
+                {"metric": "paper_sheets", "value": 36.0, "unit": "sheets",
+                 "status": "OK",
+                 "formula": "statements_per_year * sheets_per_statement",
+                 "inputs": {"statements_per_year": 12, "sheets_per_statement": 3},
+                 "factors": [], "assumptions": []},
+                {"metric": "digital_adoption", "value": 1.0, "unit": "switch",
+                 "status": "OK",
+                 "formula": "binary: switch from paper to digital",
+                 "inputs": {}, "factors": [], "assumptions": [],
+                 "methodology": "Digital adoption metric (not a carbon reduction)"}
+            ],
+            "action": "Go paperless"
+        }]
+    },
+    "expected": {
+        "must_show": ["PAPERLESS"],
+        "must_not_show": []
+    }
+}

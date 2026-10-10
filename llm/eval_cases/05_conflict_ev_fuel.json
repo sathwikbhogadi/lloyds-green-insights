@@ -1,0 +1,35 @@
+{
+    "_description": "Conflict scenario — EV owner with fuel spend, needs_human_review",
+    "recommendation": {
+        "customer_id": "C20004",
+        "data_cutoff": "2026-03-31",
+        "data_timestamps": {"transactions": "2026-03-30", "vehicles": "2026-03-31"},
+        "generated_at": "2026-10-10T09:00:00",
+        "opportunities": [{
+            "opportunity": "EV_FINANCE", "product_id": "GP01", "status": "RECOMMENDED",
+            "propensity": 0.62, "confidence": 0.45,
+            "reason_codes": ["HIGH_FUEL_SPEND", "EXISTING_VEHICLE"],
+            "data_quality_codes": ["CONFLICT_EV_WITH_FUEL_SPEND"],
+            "evidence": [
+                {"code": "HIGH_FUEL_SPEND", "feature": "fuel_spend_12m", "value": 1850.0,
+                 "unit": "GBP", "comparison": "top 15% of customers",
+                 "source_table": "transactions",
+                 "period_start": "2025-04-01", "period_end": "2026-03-31"},
+                {"code": "CONFLICT_EV_WITH_FUEL_SPEND", "feature": "vehicle_fuel_type",
+                 "value": "electric", "unit": null, "source_table": "vehicles"}
+            ],
+            "impact": [{"metric": "emissions_kg_co2e", "value": 1240.0, "unit": "kg CO2e",
+                        "status": "OK",
+                        "formula": "miles * (litres_per_mile * petrol_factor - kwh_per_mile * grid_factor)",
+                        "inputs": {"annual_miles": 9000}, "factors": [], "assumptions": []}],
+            "action": "Explore EV options",
+            "needs_human_review": true
+        }]
+    },
+    "expected": {
+        "must_show": ["EV_FINANCE"],
+        "must_not_show": [],
+        "must_have_caveats": ["EV_FINANCE"],
+        "must_have_human_review_caveat": ["EV_FINANCE"]
+    }
+}

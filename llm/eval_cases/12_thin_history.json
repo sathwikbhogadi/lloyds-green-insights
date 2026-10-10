@@ -1,0 +1,31 @@
+{
+    "_description": "Thin transaction history — short-tenure customer with limited data",
+    "recommendation": {
+        "customer_id": "C20011",
+        "data_cutoff": "2026-03-31",
+        "data_timestamps": {"transactions": "2026-03-15", "digital_usage": "2026-03-01"},
+        "generated_at": "2026-10-10T09:00:00",
+        "customer_data_quality_codes": ["THIN_TRANSACTION_HISTORY"],
+        "opportunities": [{
+            "opportunity": "PAPERLESS", "product_id": "GP04", "status": "RECOMMENDED",
+            "propensity": 0.55, "confidence": 0.40,
+            "reason_codes": ["PAPER_STATEMENTS"],
+            "data_quality_codes": ["THIN_TRANSACTION_HISTORY"],
+            "evidence": [{"code": "PAPER_STATEMENTS", "feature": "paper_statements_3m",
+                          "value": 3, "unit": "statements",
+                          "source_table": "digital_usage",
+                          "period_start": "2026-01-01", "period_end": "2026-03-31"}],
+            "impact": [{"metric": "paper_sheets", "value": 36.0, "unit": "sheets",
+                        "status": "OK",
+                        "formula": "statements_per_year * sheets_per_statement",
+                        "inputs": {"statements_per_year": 12, "sheets_per_statement": 3},
+                        "factors": [], "assumptions": ["Annualised from 3 months of data"]}],
+            "action": "Go paperless"
+        }]
+    },
+    "expected": {
+        "must_show": ["PAPERLESS"],
+        "must_not_show": [],
+        "must_have_caveats": ["PAPERLESS"]
+    }
+}

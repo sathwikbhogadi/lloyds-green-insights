@@ -1,0 +1,29 @@
+{
+    "_description": "RULED_OUT Solar and Green Home — customer is a renter (NOT_HOME_OWNER)",
+    "recommendation": {
+        "customer_id": "C20002",
+        "data_cutoff": "2026-03-31",
+        "data_timestamps": {"transactions": "2026-03-30", "energy_usage": "2026-03-01"},
+        "generated_at": "2026-10-10T09:00:00",
+        "opportunities": [
+            {
+                "opportunity": "GREEN_HOME", "product_id": "GP02", "status": "RULED_OUT",
+                "rule_out_codes": ["NOT_HOME_OWNER"],
+                "evidence": [],
+                "impact": [],
+                "action": null
+            },
+            {
+                "opportunity": "SOLAR_FINANCE", "product_id": "GP03", "status": "RULED_OUT",
+                "rule_out_codes": ["NOT_HOME_OWNER"],
+                "evidence": [],
+                "impact": [],
+                "action": null
+            }
+        ]
+    },
+    "expected": {
+        "must_show": [],
+        "must_not_show": ["GREEN_HOME", "SOLAR_FINANCE"]
+    }
+}

@@ -1,0 +1,34 @@
+{
+    "_description": "RECOMMENDED Green Home with high energy spend",
+    "recommendation": {
+        "customer_id": "C20009",
+        "data_cutoff": "2026-03-31",
+        "data_timestamps": {"transactions": "2026-03-30", "energy_usage": "2026-03-01"},
+        "generated_at": "2026-10-10T09:00:00",
+        "opportunities": [{
+            "opportunity": "GREEN_HOME", "product_id": "GP02", "status": "RECOMMENDED",
+            "propensity": 0.66, "confidence": 0.73,
+            "reason_codes": ["HOME_OWNER", "HIGH_GAS_USE", "HIGH_ENERGY_SPEND", "HOME_IMPROVEMENT_ACTIVITY"],
+            "evidence": [
+                {"code": "HIGH_GAS_USE", "feature": "gas_kwh_12m", "value": 16500,
+                 "unit": "kWh", "comparison": "top 20% of homes",
+                 "source_table": "energy_usage",
+                 "period_start": "2025-04-01", "period_end": "2026-03-31"},
+                {"code": "HOME_IMPROVEMENT_ACTIVITY", "feature": "home_improvement_spend_12m",
+                 "value": 3200, "unit": "GBP",
+                 "source_table": "transactions",
+                 "period_start": "2025-04-01", "period_end": "2026-03-31"}
+            ],
+            "impact": [{"metric": "emissions_kg_co2e", "value": 500.0, "unit": "kg CO2e",
+                        "status": "OK",
+                        "formula": "gas_kwh * saving_share * gas_factor + elec_kwh * saving_share * grid_factor",
+                        "inputs": {"gas_kwh": 16500, "electricity_kwh": 3500},
+                        "factors": [], "assumptions": []}],
+            "action": "Explore home energy upgrades"
+        }]
+    },
+    "expected": {
+        "must_show": ["GREEN_HOME"],
+        "must_not_show": []
+    }
+}

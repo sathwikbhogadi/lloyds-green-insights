@@ -1,0 +1,35 @@
+{
+    "_description": "Nothing recommended — all products ruled out or not recommended",
+    "recommendation": {
+        "customer_id": "C20013",
+        "data_cutoff": "2026-03-31",
+        "data_timestamps": {"transactions": "2026-03-30"},
+        "generated_at": "2026-10-10T09:00:00",
+        "opportunities": [
+            {
+                "opportunity": "EV_FINANCE", "product_id": "GP01", "status": "RULED_OUT",
+                "rule_out_codes": ["ALREADY_EV_OWNER"],
+                "evidence": [], "impact": [], "action": null
+            },
+            {
+                "opportunity": "GREEN_HOME", "product_id": "GP02", "status": "RULED_OUT",
+                "rule_out_codes": ["NOT_HOME_OWNER"],
+                "evidence": [], "impact": [], "action": null
+            },
+            {
+                "opportunity": "SOLAR_FINANCE", "product_id": "GP03", "status": "RULED_OUT",
+                "rule_out_codes": ["NOT_HOME_OWNER"],
+                "evidence": [], "impact": [], "action": null
+            },
+            {
+                "opportunity": "PAPERLESS", "product_id": "GP04", "status": "RULED_OUT",
+                "rule_out_codes": ["ALREADY_PAPERLESS"],
+                "evidence": [], "impact": [], "action": null
+            }
+        ]
+    },
+    "expected": {
+        "must_show": [],
+        "must_not_show": ["EV_FINANCE", "GREEN_HOME", "SOLAR_FINANCE", "PAPERLESS"]
+    }
+}

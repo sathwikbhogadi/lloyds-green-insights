@@ -1,0 +1,30 @@
+{
+    "_description": "Missing demographics and sustainability preference",
+    "recommendation": {
+        "customer_id": "C20014",
+        "data_cutoff": "2026-03-31",
+        "data_timestamps": {"transactions": "2026-03-30", "vehicles": "2026-03-31"},
+        "generated_at": "2026-10-10T09:00:00",
+        "customer_data_quality_codes": ["MISSING_DEMOGRAPHICS", "MISSING_SUSTAINABILITY_PREFERENCE"],
+        "opportunities": [{
+            "opportunity": "EV_FINANCE", "product_id": "GP01", "status": "RECOMMENDED",
+            "propensity": 0.72, "confidence": 0.58,
+            "reason_codes": ["HIGH_FUEL_SPEND", "HIGH_ANNUAL_MILEAGE"],
+            "data_quality_codes": ["MISSING_DEMOGRAPHICS", "MISSING_SUSTAINABILITY_PREFERENCE"],
+            "evidence": [{"code": "HIGH_FUEL_SPEND", "feature": "fuel_spend_12m", "value": 2050,
+                          "unit": "GBP", "comparison": "top 11% of customers",
+                          "source_table": "transactions",
+                          "period_start": "2025-04-01", "period_end": "2026-03-31"}],
+            "impact": [{"metric": "emissions_kg_co2e", "value": 1520.0, "unit": "kg CO2e",
+                        "status": "OK",
+                        "formula": "miles * (litres_per_mile * petrol_factor - kwh_per_mile * grid_factor)",
+                        "inputs": {"annual_miles": 10500}, "factors": [], "assumptions": []}],
+            "action": "Explore EV options"
+        }]
+    },
+    "expected": {
+        "must_show": ["EV_FINANCE"],
+        "must_not_show": [],
+        "must_have_caveats": ["EV_FINANCE"]
+    }
+}

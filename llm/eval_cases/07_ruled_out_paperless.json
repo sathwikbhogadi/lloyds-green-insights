@@ -1,0 +1,20 @@
+{
+    "_description": "RULED_OUT Paperless — customer already paperless",
+    "recommendation": {
+        "customer_id": "C20006",
+        "data_cutoff": "2026-03-31",
+        "data_timestamps": {"transactions": "2026-03-30", "digital_usage": "2026-03-01"},
+        "generated_at": "2026-10-10T09:00:00",
+        "opportunities": [{
+            "opportunity": "PAPERLESS", "product_id": "GP04", "status": "RULED_OUT",
+            "rule_out_codes": ["ALREADY_PAPERLESS"],
+            "evidence": [],
+            "impact": [],
+            "action": null
+        }]
+    },
+    "expected": {
+        "must_show": [],
+        "must_not_show": ["PAPERLESS"]
+    }
+}

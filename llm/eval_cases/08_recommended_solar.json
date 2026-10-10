@@ -1,0 +1,33 @@
+{
+    "_description": "RECOMMENDED Solar Finance with regional yield data",
+    "recommendation": {
+        "customer_id": "C20007",
+        "data_cutoff": "2026-03-31",
+        "data_timestamps": {"transactions": "2026-03-30", "energy_usage": "2026-03-01"},
+        "generated_at": "2026-10-10T09:00:00",
+        "opportunities": [{
+            "opportunity": "SOLAR_FINANCE", "product_id": "GP03", "status": "RECOMMENDED",
+            "propensity": 0.71, "confidence": 0.75,
+            "reason_codes": ["HOME_OWNER", "HIGH_ELECTRICITY_USE", "GOOD_SOLAR_REGION"],
+            "evidence": [
+                {"code": "HIGH_ELECTRICITY_USE", "feature": "electricity_kwh_12m", "value": 4800,
+                 "unit": "kWh", "comparison": "top 25% of homes",
+                 "source_table": "energy_usage",
+                 "period_start": "2025-04-01", "period_end": "2026-03-31"},
+                {"code": "GOOD_SOLAR_REGION", "feature": "solar_yield_kwp",
+                 "value": 960, "unit": "kWh/kWp/year",
+                 "source_table": "carbon_assumptions"}
+            ],
+            "impact": [{"metric": "emissions_kg_co2e", "value": 870.0, "unit": "kg CO2e",
+                        "status": "OK",
+                        "formula": "system_kwp * regional_yield * self_consumption * grid_factor",
+                        "inputs": {"system_kwp": 4.0, "regional_yield": 960, "self_consumption": 0.5},
+                        "factors": [], "assumptions": []}],
+            "action": "Get a solar estimate"
+        }]
+    },
+    "expected": {
+        "must_show": ["SOLAR_FINANCE"],
+        "must_not_show": []
+    }
+}

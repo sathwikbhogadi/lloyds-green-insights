@@ -1,0 +1,20 @@
+{
+    "_description": "RULED_OUT EV Finance — customer already owns an EV",
+    "recommendation": {
+        "customer_id": "C20001",
+        "data_cutoff": "2026-03-31",
+        "data_timestamps": {"transactions": "2026-03-30", "vehicles": "2026-03-31"},
+        "generated_at": "2026-10-10T09:00:00",
+        "opportunities": [{
+            "opportunity": "EV_FINANCE", "product_id": "GP01", "status": "RULED_OUT",
+            "rule_out_codes": ["ALREADY_EV_OWNER"],
+            "evidence": [],
+            "impact": [],
+            "action": null
+        }]
+    },
+    "expected": {
+        "must_show": [],
+        "must_not_show": ["EV_FINANCE"]
+    }
+}

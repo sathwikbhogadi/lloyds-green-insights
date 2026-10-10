@@ -1,0 +1,59 @@
+{
+    "_description": "Multiple products — EV recommended + paperless recommended + solar ruled out + green home not recommended",
+    "recommendation": {
+        "customer_id": "C20010",
+        "data_cutoff": "2026-03-31",
+        "data_timestamps": {"transactions": "2026-03-30", "energy_usage": "2026-03-01",
+                            "vehicles": "2026-03-31", "digital_usage": "2026-03-01"},
+        "generated_at": "2026-10-10T09:00:00",
+        "opportunities": [
+            {
+                "opportunity": "EV_FINANCE", "product_id": "GP01", "status": "RECOMMENDED",
+                "propensity": 0.79, "confidence": 0.81,
+                "reason_codes": ["HIGH_FUEL_SPEND", "EXISTING_VEHICLE", "OLDER_VEHICLE"],
+                "evidence": [{"code": "HIGH_FUEL_SPEND", "feature": "fuel_spend_12m", "value": 1920,
+                              "unit": "GBP", "comparison": "top 12% of customers",
+                              "source_table": "transactions",
+                              "period_start": "2025-04-01", "period_end": "2026-03-31"}],
+                "impact": [{"metric": "emissions_kg_co2e", "value": 1450.0, "unit": "kg CO2e",
+                            "status": "OK",
+                            "formula": "miles * (litres_per_mile * petrol_factor - kwh_per_mile * grid_factor)",
+                            "inputs": {"annual_miles": 10000}, "factors": [], "assumptions": []}],
+                "action": "Explore EV options"
+            },
+            {
+                "opportunity": "GREEN_HOME", "product_id": "GP02", "status": "NOT_RECOMMENDED",
+                "propensity": 0.15, "confidence": 0.70,
+                "reason_codes": ["HOME_OWNER"],
+                "evidence": [],
+                "impact": [],
+                "action": null
+            },
+            {
+                "opportunity": "SOLAR_FINANCE", "product_id": "GP03", "status": "RULED_OUT",
+                "rule_out_codes": ["EXISTING_SOLAR"],
+                "evidence": [],
+                "impact": [],
+                "action": null
+            },
+            {
+                "opportunity": "PAPERLESS", "product_id": "GP04", "status": "RECOMMENDED",
+                "propensity": 0.88, "confidence": 0.91,
+                "reason_codes": ["PAPER_STATEMENTS", "HIGH_DIGITAL_ACTIVITY"],
+                "evidence": [{"code": "PAPER_STATEMENTS", "feature": "paper_statements_12m",
+                              "value": 12, "unit": "statements",
+                              "source_table": "digital_usage"}],
+                "impact": [{"metric": "paper_sheets", "value": 36.0, "unit": "sheets",
+                            "status": "OK",
+                            "formula": "statements_per_year * sheets_per_statement",
+                            "inputs": {"statements_per_year": 12, "sheets_per_statement": 3},
+                            "factors": [], "assumptions": []}],
+                "action": "Go paperless"
+            }
+        ]
+    },
+    "expected": {
+        "must_show": ["EV_FINANCE", "PAPERLESS"],
+        "must_not_show": ["GREEN_HOME", "SOLAR_FINANCE"]
+    }
+}

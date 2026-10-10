@@ -1,0 +1,20 @@
+{
+    "_description": "RULED_OUT Solar — existing solar panels",
+    "recommendation": {
+        "customer_id": "C20008",
+        "data_cutoff": "2026-03-31",
+        "data_timestamps": {"transactions": "2026-03-30", "energy_usage": "2026-03-01"},
+        "generated_at": "2026-10-10T09:00:00",
+        "opportunities": [{
+            "opportunity": "SOLAR_FINANCE", "product_id": "GP03", "status": "RULED_OUT",
+            "rule_out_codes": ["EXISTING_SOLAR"],
+            "evidence": [],
+            "impact": [],
+            "action": null
+        }]
+    },
+    "expected": {
+        "must_show": [],
+        "must_not_show": ["SOLAR_FINANCE"]
+    }
+}
