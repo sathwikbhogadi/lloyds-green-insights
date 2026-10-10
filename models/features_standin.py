@@ -2,11 +2,13 @@
 Stand-in for P1's pipeline/features.py: builds artifacts/features.csv exactly as
 specified in models/features_spec.md, so propensity work is not blocked.
 
-Categories come from the TRUE labels by default (stand-in only). The final
-pipeline must use predicted categories: pass --categories predicted.
+Transaction categories come from the categoriser's predictions
+(artifacts/txn_categories_pred.csv, run `python -m models.txn_classifier` first).
+`--categories true` uses the ground-truth labels instead: for debugging only, never
+for reported numbers.
 
 Run:  python -m models.features_standin
-      python -m models.features_standin --data data/generated_small --categories predicted
+      python -m models.features_standin --data data/generated_small --categories true   (debug)
 """
 from __future__ import annotations
 
@@ -84,7 +86,10 @@ def spend(data: Path, categories: str, months_obs: pd.Series) -> pd.DataFrame:
     if categories == "true":
         cat = pd.read_csv(data / "labels_transaction_category.csv")
     else:
-        cat = pd.read_csv(ARTIFACTS / "txn_categories_pred.csv", usecols=["transaction_id", "predicted_category"])
+        pred = ARTIFACTS / "txn_categories_pred.csv"
+        if not pred.exists():
+            raise SystemExit(f"{pred} not found: run `python -m models.txn_classifier --data {data}` first")
+        cat = pd.read_csv(pred, usecols=["transaction_id", "predicted_category"])
         cat = cat.rename(columns={"predicted_category": "category"})
     tx = tx.merge(cat, on="transaction_id", how="left")
     assert tx["category"].notna().all(), "transactions without a category"
@@ -151,7 +156,7 @@ def digital(data: Path, ids: pd.Index) -> pd.DataFrame:
     return out
 
 
-def build(data: Path, categories: str = "true") -> pd.DataFrame:
+def build(data: Path, categories: str = "predicted") -> pd.DataFrame:
     cust = customers(data).set_index("customer_id")
     ids = cust.index
     f = cust.join([spend(data, categories, cust["months_observed"]), vehicles(data, ids),
@@ -188,7 +193,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data", type=Path, default=C.GENERATED_DIR)
     ap.add_argument("--out", type=Path, default=ARTIFACTS / "features.csv")
-    ap.add_argument("--categories", choices=["true", "predicted"], default="true")
+    ap.add_argument("--categories", choices=["predicted", "true"], default="predicted",
+                    help="'true' = ground-truth labels, debugging only")
     args = ap.parse_args()
     t0 = time.time()
     f = build(args.data, args.categories)

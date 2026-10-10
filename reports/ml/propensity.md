@@ -82,6 +82,18 @@ PR-AUC of a random model = base rate = 0.232. Paired bootstrap 95% CI for ROC-AU
 
 Top features by LightGBM gain share: digital_txn_mean 64%, digital_usage_ord 17%, branch_visits_mean 8%, age 7%, sustainability_pref_ord 2%, n_products 2%.
 
+## Why LightGBM stays the main model
+
+- On this synthetic data, logistic regression is as good as LightGBM on GP02-GP04 and slightly better on GP01 (paired bootstrap 95% CI for the ROC-AUC gap LightGBM - logreg on GP01: [-0.023, -0.004]; the other three CIs include 0).
+- The likely reason is how the data was made: the generator draws take-up from a logistic formula over the customer's behaviour, which is exactly the shape a logistic regression fits.
+- We still use LightGBM for all four products because it handles missing values natively (missing mileage, missing energy data), gives per-customer feature contributions that drive our reason codes, and supports our bootstrap-based confidence measure. The accuracy cost on this data is small.
+- On real customer data, with interactions and thresholds the generator does not contain, tree models often do better than a linear model. That is a possibility we have **not** tested here, not a claim.
+- The choice was made once for all products and does not use validation results; validation is used only for reporting (and, later, for recommendation thresholds).
+
+## Transaction categories used in the features
+
+Spend features are built from the categoriser's **predicted** categories (`artifacts/txn_categories_pred.csv`), as in production. Rebuilding the features from the ground-truth labels instead gives an identical feature table and identical validation ROC-AUCs for every model and product, because the categoriser is 100% accurate on the generator's (closed) merchant list. On real data categoriser errors would flow into the spend features; see `txn_classifier.md` for the honest generalisation numbers.
+
 ## Limitations
 
 - Synthetic data: labels come from a documented logistic formula on visible behaviour plus hidden traits and noise, so the achievable AUC is capped well below 1 and real-world performance will differ.
