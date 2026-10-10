@@ -57,7 +57,14 @@ from engine.factors import Factors  # noqa: E402
 from engine.rules_gate import PRODUCTS, gate_all  # noqa: E402
 
 RECOMMEND_THRESHOLD = 0.5   # FALLBACK ONLY — real thresholds from thresholds.json
-CONFIDENCE_MIN = 0.4        # FALLBACK ONLY
+CONFIDENCE_MIN = 0.6        # see reports/ml/confidence_distribution.md: median
+                            # confidence is 0.91-0.94 and at most ~2% of
+                            # customers fall below 0.6 (GP01 0.7%, GP02 2.0%,
+                            # GP03 2.2%, GP04 0.6%). 0.6 therefore keeps
+                            # virtually all customers in play while catching
+                            # multi-issue cases (low agreement AND low
+                            # completeness) that a single flag would miss.
+                            # Below it: INSUFFICIENT_DATA, never an auto-offer.
 
 CARBON_FN = {"GP01": gp01_ev, "GP02": gp02_green_home,
              "GP03": gp03_solar, "GP04": gp04_paperless}
@@ -86,9 +93,11 @@ SCORES_PATH = C.ROOT / "artifacts" / "propensity_scores.csv"
 def load_thresholds(path: Path | str | None = None) -> dict[str, tuple[float, float]]:
     """artifacts/thresholds.json -> {product_id: (min_propensity, min_confidence)}.
 
-    Accepts either per-product dicts ({"GP01": {"propensity": 0.1, ...}}) or a
-    flat fallback ({"propensity": 0.1, "confidence": 0.4}). Missing file or
-    keys -> RECOMMEND_THRESHOLD / CONFIDENCE_MIN defaults.
+    Canonical shape is the ML file from models.thresholds (FINAL):
+        {"method": ..., "products": {"GP01": {"threshold": 0.137, ...}, ...}}
+    Tolerated legacy shapes: per-product dicts at top level
+    ({"GP01": {"propensity": 0.1}}) or a flat {"propensity": ..., "confidence": ...}.
+    min_confidence always comes from CONFIDENCE_MIN (global).
     """
     p = Path(path) if path else THRESHOLDS_PATH
     raw: dict = {}
@@ -98,15 +107,15 @@ def load_thresholds(path: Path | str | None = None) -> dict[str, tuple[float, fl
         except (OSError, json.JSONDecodeError):
             raw = {}
     flat_p = float(raw.get("propensity", RECOMMEND_THRESHOLD))
-    flat_c = float(raw.get("confidence", CONFIDENCE_MIN))
+    products = raw.get("products") if isinstance(raw.get("products"), dict) else {}
     out: dict[str, tuple[float, float]] = {}
     for pid in PRODUCTS:
-        entry = raw.get(pid)
-        if isinstance(entry, dict):
-            out[pid] = (float(entry.get("propensity", flat_p)),
-                        float(entry.get("confidence", flat_c)))
+        if pid in products and isinstance(products[pid], dict) and "threshold" in products[pid]:
+            out[pid] = (float(products[pid]["threshold"]), CONFIDENCE_MIN)
+        elif isinstance(raw.get(pid), dict):
+            out[pid] = (float(raw[pid].get("propensity", flat_p)), CONFIDENCE_MIN)
         else:
-            out[pid] = (flat_p, flat_c)
+            out[pid] = (flat_p, CONFIDENCE_MIN)
     return out
 
 
@@ -219,9 +228,18 @@ def recommend_one(facts: dict[str, Any],
                 model_version = score.get("model_version")
                 score_dq = list(score.get("data_quality_codes", []))
                 min_p, min_c = thr.get(pid, (RECOMMEND_THRESHOLD, CONFIDENCE_MIN))
-                ok = propensity >= min_p and confidence >= min_c
-                status = Status.RECOMMENDED if ok else Status.NOT_RECOMMENDED
-                action = ACTION[pid] if ok else None
+                if confidence < min_c:
+                    # below CONFIDENCE_MIN: we cannot responsibly claim
+                    # interest either way -> INSUFFICIENT_DATA, not a
+                    # NOT_RECOMMENDED (which would assert "not interested")
+                    status = Status.INSUFFICIENT_DATA
+                    action = None
+                elif propensity >= min_p:
+                    status = Status.RECOMMENDED
+                    action = ACTION[pid]
+                else:
+                    status = Status.NOT_RECOMMENDED
+                    action = None
 
         dq = sorted({*v.data_quality_codes, *score_dq})
         opportunities.append(OpportunityResult(
@@ -294,6 +312,8 @@ CREATE TABLE IF NOT EXISTS opportunities (
     data_quality_codes TEXT NOT NULL,
     emissions_status  TEXT,
     expected_emissions_kg_co2e REAL,
+    emissions_kg_co2e  REAL,
+    expected_kg_co2e_weighted REAL,
     energy_kwh        REAL,
     energy_status     TEXT,
     paper_sheets      REAL,
@@ -352,9 +372,13 @@ def write_results_db(recs: Iterator[CustomerRecommendation],
                 en = im.get("energy_kwh")
                 sh = im.get("paper_sheets")
                 da = im.get("digital_adoption")
+                em_kg = _val(em)
+                weighted = (float(op.propensity) * em_kg
+                            if (op.propensity is not None and em_kg is not None)
+                            else None)
                 con.execute(
                     "INSERT OR REPLACE INTO opportunities VALUES "
-                    "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (rec.customer_id, op.product_id, op.opportunity.value,
                      op.status.value,
                      m.get("split"), m.get("region"), m.get("age"),
@@ -365,7 +389,9 @@ def write_results_db(recs: Iterator[CustomerRecommendation],
                      json.dumps(op.reason_codes),
                      json.dumps(op.data_quality_codes),
                      em.status if em else None,
-                     _val(em),
+                     em_kg,
+                     em_kg,
+                     weighted,
                      _val(en),
                      en.status if en else None,
                      _val(sh),
@@ -401,6 +427,52 @@ def load_recommender_db(db_path: Path | str) -> CustomerRecommendation:
     if row is None:
         raise ValueError(f"no recommendations in {db_path}")
     return CustomerRecommendation.model_validate_json(row[0])
+
+
+# ----------------------------------------------------------------------
+# one-stop API (P5): loads everything itself, caches by path
+# ----------------------------------------------------------------------
+_ONE_STOP: dict[str, Any] = {}
+
+
+def _cached(key: str, builder):
+    if key not in _ONE_STOP:
+        _ONE_STOP[key] = builder()
+    return _ONE_STOP[key]
+
+
+def recommend(customer_id: str,
+              data_dir: Path | str | None = None,
+              features_path: Path | str | None = None,
+              scores_path: Path | str | None = None,
+              thresholds_path: Path | str | None = None,
+              ) -> CustomerRecommendation:
+    """Build one customer's full recommendation, loading all inputs itself.
+
+    P5's API entry point: features.csv, propensity_scores.csv,
+    thresholds.json and the factor CSVs are loaded once and cached per path.
+    Raises KeyError for an unknown customer_id.
+    """
+    from engine.inputs import load_features
+    d = Path(data_dir) if data_dir else C.GENERATED_DIR
+    fpath = Path(features_path) if features_path else (
+        C.ROOT / "artifacts" / "features.csv")
+    spath = Path(scores_path) if scores_path else SCORES_PATH
+    tpath = Path(thresholds_path) if thresholds_path else THRESHOLDS_PATH
+
+    frame = _cached(f"frame:{fpath.resolve()}:{d}",
+                    lambda: load_features(fpath, data_dir=d))
+    factors = _cached("factors", Factors.load)
+    scorer = _cached(f"scorer:{spath.resolve()}", lambda: load_scorer(spath))
+    thresholds = _cached(f"thr:{tpath.resolve()}",
+                         lambda: load_thresholds(tpath))
+    facts = frame.facts(customer_id)  # KeyError if unknown
+    scores = scorer(facts) if scorer else None
+    return recommend_one(facts, factors, scores=scores,
+                         customer_id=customer_id,
+                         data_cutoff=frame.data_cutoff,
+                         data_timestamps=frame.data_timestamps,
+                         thresholds=thresholds)
 
 
 # ----------------------------------------------------------------------
@@ -470,6 +542,10 @@ def main() -> None:
         "thresholds_source": (str(args.thresholds)
                               if args.thresholds.exists() else "fallback"),
         "thresholds_json": json.dumps({k: list(v) for k, v in thresholds.items()}),
+        "totals_label": ("sums are MAXIMUM POTENTIAL if every eligible "
+                         "customer switched; dashboard headline should be "
+                         "expected impact = propensity x impact "
+                         "(expected_kg_co2e_weighted)"),
         "data_timestamps_json": json.dumps(
             {k: (v.isoformat() if v else None)
              for k, v in frame.data_timestamps.items()}),
@@ -484,13 +560,16 @@ def main() -> None:
         rows = con.execute(
             "SELECT product_id, status, COUNT(*), "
             "ROUND(AVG(COALESCE(propensity,-1)),3), "
-            "ROUND(SUM(COALESCE(expected_emissions_kg_co2e,0)),1) "
+            "ROUND(SUM(COALESCE(expected_emissions_kg_co2e,0)),1), "
+            "ROUND(SUM(COALESCE(expected_kg_co2e_weighted,0)),1) "
             "FROM opportunities GROUP BY product_id, status "
             "ORDER BY product_id, status").fetchall()
+        print("sums = MAXIMUM POTENTIAL if every customer in that status "
+              "switched; expected (propensity-weighted) shown for RECOMMENDED")
         print(f"{'product':8s} {'status':18s} {'n':>6s} {'avg_prop':>9s} "
-              f"{'sum_kg':>12s}")
-        for pid, st, n, p, kg in rows:
-            print(f"{pid:8s} {st:18s} {n:6d} {p:9.3f} {kg:12.1f}")
+              f"{'max_pot_kg':>12s} {'expected_kg':>12s}")
+        for pid, st, n, p, kg, exp in rows:
+            print(f"{pid:8s} {st:18s} {n:6d} {p:9.3f} {kg:12.1f} {exp:12.1f}")
     finally:
         con.close()
 

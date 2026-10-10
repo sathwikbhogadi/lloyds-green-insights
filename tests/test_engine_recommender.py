@@ -140,23 +140,40 @@ class TestThresholds:
         for pid in ("GP01", "GP02", "GP03", "GP04"):
             assert t[pid] == (RECOMMEND_THRESHOLD, CONFIDENCE_MIN)
 
-    def test_flat_json(self, tmp_path):
-        p = tmp_path / "thresholds.json"
-        p.write_text(json.dumps({"propensity": 0.08, "confidence": 0.35}))
-        t = load_thresholds(p)
-        assert t["GP01"] == (0.08, 0.35)
-
-    def test_per_product_json(self, tmp_path):
+    def test_ml_canonical_shape(self, tmp_path):
+        # the real artifacts/thresholds.json from models.thresholds (FINAL)
         p = tmp_path / "thresholds.json"
         p.write_text(json.dumps({
-            "propensity": 0.5, "confidence": 0.4,
-            "GP01": {"propensity": 0.07, "confidence": 0.3},
-            "GP04": {"propensity": 0.2},
+            "method": "...", "max_share_recommended": 0.2,
+            "products": {
+                "GP01": {"threshold": 0.137, "val_f1": 0.303},
+                "GP02": {"threshold": 0.147},
+                "GP03": {"threshold": 0.171},
+                "GP04": {"threshold": 0.415},
+            },
         }))
         t = load_thresholds(p)
-        assert t["GP01"] == (0.07, 0.3)
-        assert t["GP04"] == (0.2, 0.4)   # falls back to flat confidence
-        assert t["GP02"] == (0.5, 0.4)   # flat fallback
+        assert t["GP01"] == (0.137, CONFIDENCE_MIN)
+        assert t["GP02"] == (0.147, CONFIDENCE_MIN)
+        assert t["GP03"] == (0.171, CONFIDENCE_MIN)
+        assert t["GP04"] == (0.415, CONFIDENCE_MIN)
+
+    def test_real_artifacts_file_if_present(self):
+        from pathlib import Path as P
+        real = P(__file__).resolve().parents[1] / "artifacts" / "thresholds.json"
+        if not real.exists():
+            pytest.skip("artifacts/thresholds.json not built yet")
+        t = load_thresholds(real)
+        for pid in ("GP01", "GP02", "GP03", "GP04"):
+            prop, conf = t[pid]
+            assert 0 < prop < 1
+            assert conf == CONFIDENCE_MIN
+
+    def test_legacy_flat_json(self, tmp_path):
+        p = tmp_path / "thresholds.json"
+        p.write_text(json.dumps({"propensity": 0.08}))
+        t = load_thresholds(p)
+        assert t["GP01"] == (0.08, CONFIDENCE_MIN)
 
     def test_broken_json_falls_back(self, tmp_path):
         p = tmp_path / "thresholds.json"
@@ -254,13 +271,17 @@ class TestWithScorer:
         assert ops(rec)["GP01"].status == Status.NOT_RECOMMENDED
         assert ops(rec)["GP01"].action is None
 
-    def test_low_confidence_not_recommended(self):
+    def test_low_confidence_is_insufficient_data(self):
+        # below CONFIDENCE_MIN we claim neither interest nor disinterest
         rec = recommend_one(facts(), TEST_F,
                             scores=score(0.9, CONFIDENCE_MIN - 0.1),
                             customer_id="C1")
-        assert ops(rec)["GP01"].status == Status.NOT_RECOMMENDED
+        o = ops(rec)["GP01"]
+        assert o.status == Status.INSUFFICIENT_DATA
+        assert o.action is None
+        assert o.propensity == pytest.approx(0.9)  # still auditable
 
-    def test_threshold_boundary(self):
+    def test_confidence_boundary_inclusive(self):
         rec = recommend_one(facts(), TEST_F,
                             scores=score(RECOMMEND_THRESHOLD, CONFIDENCE_MIN),
                             customer_id="C1")
@@ -338,7 +359,8 @@ class TestResultsDb:
             cols = [r[1] for r in con.execute("PRAGMA table_info(opportunities)")]
             row = con.execute(
                 "SELECT split, region, age, income_band_ord, emissions_status, "
-                "expected_emissions_kg_co2e, energy_kwh, energy_status, "
+                "expected_emissions_kg_co2e, emissions_kg_co2e, "
+                "expected_kg_co2e_weighted, energy_kwh, energy_status, "
                 "paper_sheets, digital_adoption "
                 "FROM opportunities WHERE customer_id='C1' AND product_id='GP01'"
             ).fetchone()
@@ -349,6 +371,7 @@ class TestResultsDb:
             con.close()
         for col in ("split", "region", "age", "income_band_ord",
                     "emissions_status", "expected_emissions_kg_co2e",
+                    "emissions_kg_co2e", "expected_kg_co2e_weighted",
                     "energy_kwh", "energy_status", "paper_sheets",
                     "digital_adoption"):
             assert col in cols
@@ -356,9 +379,11 @@ class TestResultsDb:
         assert row[2] == 44.0 and row[3] == 3.0
         assert row[4] == "OK"
         assert row[5] == pytest.approx(1620.715, rel=1e-6)
-        assert row[6] == pytest.approx(3300.0, rel=1e-9)
-        assert row[7] == "OK"
-        assert row[8] is None and row[9] is None  # paper/digital only GP04
+        assert row[6] == pytest.approx(1620.715, rel=1e-6)  # plain alias
+        assert row[7] == pytest.approx(0.8 * 1620.715, rel=1e-6)  # prop x kg
+        assert row[8] == pytest.approx(3300.0, rel=1e-9)
+        assert row[9] == "OK"
+        assert row[10] is None and row[11] is None  # paper/digital only GP04
         assert c2[0] == "Wales" and c2[1] is None
 
     def test_ruled_out_rows_have_null_metrics(self, tmp_path):
@@ -421,6 +446,65 @@ class TestResultsDb:
         recs = list(recommend_all(MiniFrame(), TEST_F, scorer=None))
         assert [r.customer_id for r in recs] == ["C1", "C2"]
         assert ops(recs[1])["GP01"].status == Status.RULED_OUT
+
+
+class TestRecommendApi:
+    """recommend(customer_id): P5's one-stop entry point."""
+
+    @staticmethod
+    def _mini_df(n):
+        from engine.inputs import FEATURE_COLUMNS
+        df = pd.DataFrame({c: [0] * n for c in FEATURE_COLUMNS})
+        df["customer_id"] = [f"C{i}" for i in range(n)]
+        df["fuel_type"] = "petrol"
+        df["region"] = "London"
+        df["annual_mileage"] = 10000.0
+        df["age"] = 40.0
+        return df
+
+    @pytest.fixture()
+    def bundle(self, tmp_path):
+        from engine.recommender import _ONE_STOP
+        _ONE_STOP.clear()
+        feats = tmp_path / "features.csv"
+        self._mini_df(2).to_csv(feats, index=False)  # C0, C1
+        scores = tmp_path / "propensity_scores.csv"
+        pd.DataFrame([{
+            "customer_id": "C1", "product_id": "GP01", "split": "train",
+            "propensity": 0.77, "confidence": 0.66,
+            "reason_codes": json.dumps(["HIGH_FUEL_SPEND"]),
+            "data_quality_codes": "[]", "evidence_json": "[]",
+            "model_version": "gp01-lgbm-v1",
+        }]).to_csv(scores, index=False)
+        thr = tmp_path / "thresholds.json"
+        thr.write_text(json.dumps({"products": {"GP01": {"threshold": 0.137}}}))
+        yield {"features": feats, "scores": scores, "thresholds": thr}
+        _ONE_STOP.clear()
+
+    def test_recommend_loads_everything(self, bundle):
+        from engine import recommender as R
+        rec = R.recommend("C1", features_path=bundle["features"],
+                          scores_path=bundle["scores"],
+                          thresholds_path=bundle["thresholds"])
+        assert rec.customer_id == "C1"
+        gp01 = ops(rec)["GP01"]
+        assert gp01.status == Status.RECOMMENDED
+        assert gp01.propensity == pytest.approx(0.77)
+        assert gp01.reason_codes == ["HIGH_FUEL_SPEND"]
+
+    def test_unknown_customer_raises(self, bundle):
+        from engine import recommender as R
+        with pytest.raises(KeyError):
+            R.recommend("NOPE", features_path=bundle["features"],
+                        scores_path=bundle["scores"],
+                        thresholds_path=bundle["thresholds"])
+
+    def test_without_scores_insufficient(self, bundle):
+        from engine import recommender as R
+        rec = R.recommend("C0", features_path=bundle["features"],
+                          scores_path=bundle["scores"].parent / "missing.csv",
+                          thresholds_path=bundle["thresholds"])
+        assert ops(rec)["GP01"].status == Status.INSUFFICIENT_DATA
 
 
 if __name__ == "__main__":

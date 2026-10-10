@@ -16,8 +16,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import config as C  # noqa: E402
 from engine.factors import Factors  # noqa: E402
 from engine.inputs import load_features  # noqa: E402
-from engine.recommender import recommend_one  # noqa: E402
-from engine.rules_gate import gate_all  # noqa: E402
+from engine.recommender import (  # noqa: E402
+    load_scorer, load_thresholds, recommend_one,
+)  # noqa: E402
 
 SAMPLE = 25  # customers checked per scenario
 FEATURES = C.ROOT / "artifacts" / "features.csv"
@@ -95,8 +96,11 @@ def env():
     if sp.exists():
         sdf = pd.read_csv(sp, dtype=str)
         splits = dict(zip(sdf["customer_id"], sdf["split"]))
+    # real scores/thresholds when built (models.predict + models.thresholds);
+    # gate/carbon/DQ assertions are score-independent either way
     return {"facts": facts_idx, "catalog": catalog, "factors": Factors.load(),
-            "splits": splits}
+            "splits": splits, "scorer": load_scorer(),
+            "thresholds": load_thresholds()}
 
 
 def _sample(env, scenario: str) -> list[str]:
@@ -118,7 +122,9 @@ def test_scenario(env, scenario):
     assert ids, f"no customers in catalog for {scenario}"
     for cid in ids:
         f = env["facts"][cid]
-        rec = recommend_one(f, env["factors"], scores=None, customer_id=cid)
+        scores = env["scorer"](f) if env["scorer"] else None
+        rec = recommend_one(f, env["factors"], scores=scores, customer_id=cid,
+                            thresholds=env["thresholds"])
         ops = {o.product_id: o for o in rec.opportunities}
 
         for pid, codes in exp.get("ruled", {}).items():
@@ -167,18 +173,23 @@ def test_conflict_never_auto_ruled_out_as_ev_owner(env):
     """Conflict customers: review flag set; never 'already an EV' rule-out.
 
     They may still be ruled out for an UNRELATED reason (already holds the
-    product) — that is correct gate behaviour.
+    product) — that is correct gate behaviour. With real scores they can be
+    RECOMMENDED/NOT_RECOMMENDED, but needs_human_review must stay True so
+    P4/P5 can hold the message for a human.
     """
     ids = _sample(env, "CONFLICT_EV_WITH_FUEL_SPEND")
     for cid in ids:
-        rec = recommend_one(env["facts"][cid], env["factors"],
-                            scores=None, customer_id=cid)
+        f = env["facts"][cid]
+        scores = env["scorer"](f) if env["scorer"] else None
+        rec = recommend_one(f, env["factors"], scores=scores, customer_id=cid,
+                            thresholds=env["thresholds"])
         gp01 = [o for o in rec.opportunities if o.product_id == "GP01"][0]
         assert "ALREADY_EV_OWNER" not in gp01.rule_out_codes
         assert gp01.needs_human_review
-        if not gp01.rule_out_codes:
-            assert gp01.status.value == "INSUFFICIENT_DATA"
         assert "CONFLICT_EV_WITH_FUEL_SPEND" in rec.customer_data_quality_codes
+        if scores and not gp01.rule_out_codes:
+            assert gp01.status.value in ("RECOMMENDED", "NOT_RECOMMENDED",
+                                         "INSUFFICIENT_DATA")
 
 
 def test_every_customer_in_catalog_has_facts(env):

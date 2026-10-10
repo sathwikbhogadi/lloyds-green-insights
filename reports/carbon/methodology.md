@@ -57,7 +57,13 @@ displaced (GP01 project, GP02 electricity saving, GP03 generation).
 
 ## 4. Population totals (full 20k run, gate-passing + computable)
 
-| product | population | total avoided kg CO2e/yr |
+**These sums are MAXIMUM POTENTIAL — what would be avoided if every eligible
+customer switched.** They are not a forecast. The dashboard headline should be
+expected impact = propensity × impact, exported per row as
+`expected_kg_co2e_weighted` in results.db (and per product as the
+`expected_kg` column of the recommender summary).
+
+| product | population | max potential kg CO2e/yr |
 |---|---|---|
 | GP01 | 12,685 | 17,587,142 |
 | GP02 | 10,576 | 3,829,513 |
@@ -65,6 +71,12 @@ displaced (GP01 project, GP02 electricity saving, GP03 generation).
 | GP04 | 8,066 | 3,066 |
 
 Ruled-out customers carry NO impact (NOT_APPLICABLE) by design.
+
+Recommendation thresholds (from models.thresholds, val split, max F1 capped at
+top 20%): GP01 0.137 · GP02 0.147 · GP03 0.171 · GP04 0.415.
+CONFIDENCE_MIN = 0.6: below it a product is INSUFFICIENT_DATA, never an
+auto-offer (see confidence_distribution.md — at most ~2% of customers fall
+below 0.6; median confidence is 0.91–0.94).
 
 ## 5. Sensitivity (±20% each input, in isolation; full table in sensitivity.csv)
 
