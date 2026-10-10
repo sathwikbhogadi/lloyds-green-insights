@@ -110,7 +110,7 @@ Details: [reason_codes.md](reason_codes.md)
   - its fixed condition holds (train 75th / 25th percentiles, not changed after seeing results).
   The top 3 codes are kept. Each code and each data-quality code carries a `contracts.schema.Evidence` item.
 - **Coverage:** among the top 20% of **eligible** customers by propensity, the share with at least one reason
-  code is 99.9% (GP01), 100.0% (GP02), 98.0% (GP03) and 88.1% (GP04). Customers without a code are shown with no
+  code is 99.9% (GP01), 100.0% (GP02), 97.2% (GP03) and 88.1% (GP04). Customers without a code are shown with no
   specific reason; none is invented.
 - `HOME_OWNER` is never emitted by ML. It is an eligibility fact from the rules gate.
 
