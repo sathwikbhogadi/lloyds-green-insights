@@ -670,6 +670,7 @@ class Generator:
         priv.mkdir(exist_ok=True)
 
         cust = self.cust.drop(columns=["region", "urban"])  # region is derivable from postcode; keep the raw shape
+        cust["has_solar_pv"] = self.h["existing_solar"].copy()
         files = {
             "customers.csv": cust,
             "transactions.csv": self.txn,
