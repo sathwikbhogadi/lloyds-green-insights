@@ -1,0 +1,399 @@
+{
+  "_description": "Real recommendation for C10042 (scenario MISSING_SUSTAINABILITY_PREFERENCE, validation split); expected behaviour derived from status rules",
+  "recommendation": {
+    "customer_id": "C10042",
+    "data_cutoff": "2026-03-31",
+    "data_timestamps": {
+      "transactions": "2026-03-31",
+      "energy_usage": "2026-03-01",
+      "digital_usage": "2026-03-01",
+      "products": "2026-03-30",
+      "customers": "2026-03-31",
+      "vehicles": "2026-03-31"
+    },
+    "generated_at": "2026-10-11T00:00:00",
+    "opportunities": [
+      {
+        "opportunity": "EV_FINANCE",
+        "product_id": "GP01",
+        "status": "NOT_RECOMMENDED",
+        "propensity": 0.001512,
+        "confidence": 0.7997,
+        "reason_codes": [],
+        "rule_out_codes": [],
+        "data_quality_codes": [
+          "MISSING_SUSTAINABILITY_PREFERENCE",
+          "THIN_TRANSACTION_HISTORY"
+        ],
+        "evidence": [
+          {
+            "code": "THIN_TRANSACTION_HISTORY",
+            "feature": "months_observed",
+            "value": 3.0,
+            "unit": "months",
+            "comparison": null,
+            "source_table": "transactions",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          },
+          {
+            "code": "MISSING_SUSTAINABILITY_PREFERENCE",
+            "feature": "sustainability_preference",
+            "value": null,
+            "unit": null,
+            "comparison": null,
+            "source_table": "customers",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          }
+        ],
+        "impact": [
+          {
+            "metric": "emissions_kg_co2e",
+            "value": null,
+            "unit": "kg CO2e",
+            "horizon": "per year",
+            "status": "NOT_APPLICABLE",
+            "formula": "not calculated: no vehicle recorded, so there is no petrol/diesel baseline to replace",
+            "inputs": {
+              "fuel_type": "none",
+              "annual_mileage": null
+            },
+            "factors": [],
+            "assumptions": [
+              "no vehicle recorded, so there is no petrol/diesel baseline to replace",
+              "EV finance replaces an existing ICE vehicle; customers without a vehicle are scored by ML with a low propensity, not blocked by data."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "energy_kwh",
+            "value": null,
+            "unit": "kWh",
+            "horizon": "per year",
+            "status": "NOT_APPLICABLE",
+            "formula": "not calculated: no vehicle recorded, so there is no petrol/diesel baseline to replace",
+            "inputs": {
+              "fuel_type": "none",
+              "annual_mileage": null
+            },
+            "factors": [],
+            "assumptions": [
+              "no vehicle recorded, so there is no petrol/diesel baseline to replace"
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          }
+        ],
+        "action": null,
+        "model_version": "gp01-lgbm-v1",
+        "needs_human_review": false
+      },
+      {
+        "opportunity": "GREEN_HOME",
+        "product_id": "GP02",
+        "status": "NOT_RECOMMENDED",
+        "propensity": 0.040688,
+        "confidence": 0.7521,
+        "reason_codes": [
+          "HIGH_GAS_USE"
+        ],
+        "rule_out_codes": [],
+        "data_quality_codes": [
+          "MISSING_SUSTAINABILITY_PREFERENCE",
+          "THIN_TRANSACTION_HISTORY"
+        ],
+        "evidence": [
+          {
+            "code": "HIGH_GAS_USE",
+            "feature": "gas_kwh_12m",
+            "value": 29582.0,
+            "unit": "kWh/year",
+            "comparison": "top 1% of customers",
+            "source_table": "energy_usage",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          },
+          {
+            "code": "THIN_TRANSACTION_HISTORY",
+            "feature": "months_observed",
+            "value": 3.0,
+            "unit": "months",
+            "comparison": null,
+            "source_table": "transactions",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          },
+          {
+            "code": "MISSING_SUSTAINABILITY_PREFERENCE",
+            "feature": "sustainability_preference",
+            "value": null,
+            "unit": null,
+            "comparison": null,
+            "source_table": "customers",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          }
+        ],
+        "impact": [
+          {
+            "metric": "emissions_kg_co2e",
+            "value": null,
+            "unit": "kg CO2e",
+            "horizon": "per year",
+            "status": "INSUFFICIENT_DATA",
+            "formula": "not calculated: only 3 months of energy data; annualising fewer than 6 months is unreliable because of seasonality",
+            "inputs": {
+              "elec_kwh_12m": 4761.6,
+              "gas_kwh_12m": 29582.0,
+              "energy_months_observed": 3
+            },
+            "factors": [],
+            "assumptions": [
+              "only 3 months of energy data; annualising fewer than 6 months is unreliable because of seasonality",
+              "Energy bills are strongly seasonal; a short window would misstate the annual saving."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "energy_kwh",
+            "value": null,
+            "unit": "kWh",
+            "horizon": "per year",
+            "status": "INSUFFICIENT_DATA",
+            "formula": "not calculated: only 3 months of energy data; annualising fewer than 6 months is unreliable because of seasonality",
+            "inputs": {
+              "elec_kwh_12m": 4761.6,
+              "gas_kwh_12m": 29582.0,
+              "energy_months_observed": 3
+            },
+            "factors": [],
+            "assumptions": [
+              "only 3 months of energy data; annualising fewer than 6 months is unreliable because of seasonality",
+              "Energy bills are strongly seasonal; a short window would misstate the annual saving."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          }
+        ],
+        "action": null,
+        "model_version": "gp02-lgbm-v1",
+        "needs_human_review": false
+      },
+      {
+        "opportunity": "SOLAR_FINANCE",
+        "product_id": "GP03",
+        "status": "NOT_RECOMMENDED",
+        "propensity": 0.037862,
+        "confidence": 0.7444,
+        "reason_codes": [
+          "GOOD_SOLAR_REGION"
+        ],
+        "rule_out_codes": [],
+        "data_quality_codes": [
+          "MISSING_SUSTAINABILITY_PREFERENCE",
+          "THIN_TRANSACTION_HISTORY"
+        ],
+        "evidence": [
+          {
+            "code": "GOOD_SOLAR_REGION",
+            "feature": "region",
+            "value": "South East",
+            "unit": null,
+            "comparison": "top third of UK regions for solar yield (PVGIS)",
+            "source_table": "customers",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          },
+          {
+            "code": "THIN_TRANSACTION_HISTORY",
+            "feature": "months_observed",
+            "value": 3.0,
+            "unit": "months",
+            "comparison": null,
+            "source_table": "transactions",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          },
+          {
+            "code": "MISSING_SUSTAINABILITY_PREFERENCE",
+            "feature": "sustainability_preference",
+            "value": null,
+            "unit": null,
+            "comparison": null,
+            "source_table": "customers",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          }
+        ],
+        "impact": [
+          {
+            "metric": "emissions_kg_co2e",
+            "value": 570.042,
+            "unit": "kg CO2e",
+            "horizon": "per year",
+            "status": "OK",
+            "formula": "4 kWp \u00d7 990 kWh/kWp/year \u00d7 (0.13096 + 0.01299) kg CO2e/kWh",
+            "inputs": {
+              "region": "South East",
+              "solar_system_size_kwp": 4.0,
+              "solar_yield_kwh_per_kwp": 990.0,
+              "generation_kwh": 3960.0,
+              "grid_generation_factor": 0.13096,
+              "grid_td_factor": 0.01299
+            },
+            "factors": [
+              {
+                "activity": "uk_grid_electricity_generation",
+                "value": 0.13096,
+                "unit": "kWh",
+                "source": "UK Government GHG Conversion Factors for Company Reporting (DESNZ, 2026), sheet 'UK electricity' > Electricity: UK, 2026, per kWh, kg CO2e"
+              },
+              {
+                "activity": "uk_grid_electricity_td_losses",
+                "value": 0.01299,
+                "unit": "kWh",
+                "source": "UK Government GHG Conversion Factors for Company Reporting (DESNZ, 2026), sheet 'Transmission and distribution' > T&D- UK electricity, 2026, per kWh, kg CO2e"
+              },
+              {
+                "activity": "solar_system_size_kwp",
+                "value": 4.0,
+                "unit": "kWp",
+                "source": "Typical UK domestic system size. Source: MCS 2026 installation data \u2014 4.0 kWp is modal residential system size"
+              },
+              {
+                "activity": "solar_yield_South East",
+                "value": 990.0,
+                "unit": "kWh/kWp/year",
+                "source": "PVGIS 2026: South East median 990-1020. Source: solarinfo.uk 2026 (Hampshire 990, Kent 1020, Surrey 975, median ~990)"
+              }
+            ],
+            "assumptions": [
+              "solar_system_size_kwp = 4 \u2014 typical UK domestic system (team assumption).",
+              "solar_yield for South East = 990 kWh/kWp/year (PVGIS approximation, regional not per-roof).",
+              "Grid factor = generation + T&D: solar mainly replaces electricity the home would otherwise buy from the grid (consistency with GP01/GP02).",
+              "No credit for exported surplus beyond self-consumption is taken in the energy metric; emissions are counted on full generation displacing grid."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "energy_kwh",
+            "value": 1782.0,
+            "unit": "kWh",
+            "horizon": "per year",
+            "status": "OK",
+            "formula": "min(3960 kWh \u00d7 0.45 self-consumption, 4761.6 kWh home usage)",
+            "inputs": {
+              "generation_kwh": 3960.0,
+              "self_consumption_share": 0.45,
+              "elec_kwh_12m": 4761.6,
+              "grid_energy_displaced_kwh": 1782.0
+            },
+            "factors": [
+              {
+                "activity": "solar_self_consumption_share",
+                "value": 0.45,
+                "unit": "fraction",
+                "source": "45% self-consumption of PV generation. Source: McKenna et al. 2018 (Energy Policy, 302 UK households, CLNR trial) \u2014 empirical average 45% of PV generation self-consumed; corroborated by MCS MGD 003 guidance"
+              }
+            ],
+            "assumptions": [
+              "Grid electricity the home no longer buys: the part of generation used behind the meter, capped at the home's actual usage.",
+              "Exported surplus is not counted as displaced grid energy (conservative)."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          }
+        ],
+        "action": null,
+        "model_version": "gp03-lgbm-v1",
+        "needs_human_review": false
+      },
+      {
+        "opportunity": "PAPERLESS",
+        "product_id": "GP04",
+        "status": "RULED_OUT",
+        "propensity": null,
+        "confidence": null,
+        "reason_codes": [],
+        "rule_out_codes": [
+          "ALREADY_PAPERLESS"
+        ],
+        "data_quality_codes": [
+          "THIN_TRANSACTION_HISTORY"
+        ],
+        "evidence": [],
+        "impact": [
+          {
+            "metric": "paper_sheets",
+            "value": null,
+            "unit": "sheets",
+            "horizon": "per year",
+            "status": "NOT_APPLICABLE",
+            "formula": "not calculated: ruled out: ALREADY_PAPERLESS",
+            "inputs": {},
+            "factors": [],
+            "assumptions": [
+              "ruled out: ALREADY_PAPERLESS"
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "emissions_kg_co2e",
+            "value": null,
+            "unit": "kg CO2e",
+            "horizon": "per year",
+            "status": "NOT_APPLICABLE",
+            "formula": "not calculated: ruled out: ALREADY_PAPERLESS",
+            "inputs": {},
+            "factors": [],
+            "assumptions": [
+              "ruled out: ALREADY_PAPERLESS"
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "digital_adoption",
+            "value": null,
+            "unit": "account switched to digital",
+            "horizon": "per year",
+            "status": "NOT_APPLICABLE",
+            "formula": "not calculated: ruled out: ALREADY_PAPERLESS",
+            "inputs": {},
+            "factors": [],
+            "assumptions": [
+              "ruled out: ALREADY_PAPERLESS"
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          }
+        ],
+        "action": null,
+        "model_version": null,
+        "needs_human_review": false
+      }
+    ],
+    "customer_data_quality_codes": [
+      "MISSING_SUSTAINABILITY_PREFERENCE",
+      "THIN_TRANSACTION_HISTORY"
+    ],
+    "eligibility_note": "Propensity is an estimate of interest, not financial eligibility. Eligibility is decided by the bank's product criteria and approval process.",
+    "memory_applied": false
+  },
+  "expected": {
+    "must_show": [],
+    "must_not_show": [
+      "EV_FINANCE",
+      "GREEN_HOME",
+      "SOLAR_FINANCE",
+      "PAPERLESS"
+    ],
+    "must_have_caveats": [],
+    "must_have_human_review_caveat": []
+  }
+}

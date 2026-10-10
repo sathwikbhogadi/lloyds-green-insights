@@ -1,0 +1,295 @@
+{
+  "_description": "Real recommendation for C10356 (scenario RULED_OUT_EV_OWNER, validation split); expected behaviour derived from status rules",
+  "recommendation": {
+    "customer_id": "C10356",
+    "data_cutoff": "2026-03-31",
+    "data_timestamps": {
+      "transactions": "2026-03-31",
+      "energy_usage": "2026-03-01",
+      "digital_usage": "2026-03-01",
+      "products": "2026-03-30",
+      "customers": "2026-03-31",
+      "vehicles": "2026-03-31"
+    },
+    "generated_at": "2026-10-11T00:00:00",
+    "opportunities": [
+      {
+        "opportunity": "EV_FINANCE",
+        "product_id": "GP01",
+        "status": "RULED_OUT",
+        "propensity": null,
+        "confidence": null,
+        "reason_codes": [],
+        "rule_out_codes": [
+          "ALREADY_EV_OWNER"
+        ],
+        "data_quality_codes": [],
+        "evidence": [],
+        "impact": [
+          {
+            "metric": "emissions_kg_co2e",
+            "value": null,
+            "unit": "kg CO2e",
+            "horizon": "per year",
+            "status": "NOT_APPLICABLE",
+            "formula": "not calculated: ruled out: ALREADY_EV_OWNER",
+            "inputs": {},
+            "factors": [],
+            "assumptions": [
+              "ruled out: ALREADY_EV_OWNER"
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "energy_kwh",
+            "value": null,
+            "unit": "kWh",
+            "horizon": "per year",
+            "status": "NOT_APPLICABLE",
+            "formula": "not calculated: ruled out: ALREADY_EV_OWNER",
+            "inputs": {},
+            "factors": [],
+            "assumptions": [
+              "ruled out: ALREADY_EV_OWNER"
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          }
+        ],
+        "action": null,
+        "model_version": null,
+        "needs_human_review": false
+      },
+      {
+        "opportunity": "GREEN_HOME",
+        "product_id": "GP02",
+        "status": "RULED_OUT",
+        "propensity": null,
+        "confidence": null,
+        "reason_codes": [],
+        "rule_out_codes": [
+          "NOT_HOME_OWNER"
+        ],
+        "data_quality_codes": [
+          "MISSING_ENERGY_DATA"
+        ],
+        "evidence": [],
+        "impact": [
+          {
+            "metric": "emissions_kg_co2e",
+            "value": null,
+            "unit": "kg CO2e",
+            "horizon": "per year",
+            "status": "NOT_APPLICABLE",
+            "formula": "not calculated: ruled out: NOT_HOME_OWNER",
+            "inputs": {},
+            "factors": [],
+            "assumptions": [
+              "ruled out: NOT_HOME_OWNER"
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "energy_kwh",
+            "value": null,
+            "unit": "kWh",
+            "horizon": "per year",
+            "status": "NOT_APPLICABLE",
+            "formula": "not calculated: ruled out: NOT_HOME_OWNER",
+            "inputs": {},
+            "factors": [],
+            "assumptions": [
+              "ruled out: NOT_HOME_OWNER"
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          }
+        ],
+        "action": null,
+        "model_version": null,
+        "needs_human_review": false
+      },
+      {
+        "opportunity": "SOLAR_FINANCE",
+        "product_id": "GP03",
+        "status": "RULED_OUT",
+        "propensity": null,
+        "confidence": null,
+        "reason_codes": [],
+        "rule_out_codes": [
+          "NOT_HOME_OWNER"
+        ],
+        "data_quality_codes": [
+          "MISSING_ENERGY_DATA"
+        ],
+        "evidence": [],
+        "impact": [
+          {
+            "metric": "emissions_kg_co2e",
+            "value": null,
+            "unit": "kg CO2e",
+            "horizon": "per year",
+            "status": "NOT_APPLICABLE",
+            "formula": "not calculated: ruled out: NOT_HOME_OWNER",
+            "inputs": {},
+            "factors": [],
+            "assumptions": [
+              "ruled out: NOT_HOME_OWNER"
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "energy_kwh",
+            "value": null,
+            "unit": "kWh",
+            "horizon": "per year",
+            "status": "NOT_APPLICABLE",
+            "formula": "not calculated: ruled out: NOT_HOME_OWNER",
+            "inputs": {},
+            "factors": [],
+            "assumptions": [
+              "ruled out: NOT_HOME_OWNER"
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          }
+        ],
+        "action": null,
+        "model_version": null,
+        "needs_human_review": false
+      },
+      {
+        "opportunity": "PAPERLESS",
+        "product_id": "GP04",
+        "status": "NOT_RECOMMENDED",
+        "propensity": 0.223436,
+        "confidence": 0.8732,
+        "reason_codes": [
+          "SUSTAINABILITY_PREFERENCE"
+        ],
+        "rule_out_codes": [],
+        "data_quality_codes": [],
+        "evidence": [
+          {
+            "code": "SUSTAINABILITY_PREFERENCE",
+            "feature": "sustainability_preference",
+            "value": "high",
+            "unit": null,
+            "comparison": null,
+            "source_table": "customers",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          }
+        ],
+        "impact": [
+          {
+            "metric": "paper_sheets",
+            "value": 72.0,
+            "unit": "sheets",
+            "horizon": "per year",
+            "status": "OK",
+            "formula": "24 statements/year \u00d7 3 sheets/statement",
+            "inputs": {
+              "paper_statements_12m": 24.0,
+              "paper_sheets_per_statement": 3.0,
+              "sheets_per_year": 72.0
+            },
+            "factors": [
+              {
+                "activity": "paper_sheets_per_statement",
+                "value": 3.0,
+                "unit": "sheets",
+                "source": "Average 3 pages per mailed statement (incl. letter). Source: Industry standard for UK bank/utility statements 2026"
+              }
+            ],
+            "assumptions": [
+              "paper_statements_12m is ALREADY annualised in the features contract (sum over observed months \u00f7 months observed \u00d7 12) \u2014 not annualised again.",
+              "paper_sheets_per_statement = 3 incl. letter window (team assumption).",
+              "paper_grams_per_sheet = 4.99 g (80 gsm A4, verified arithmetic).",
+              "Emissions cover paper material production only \u2014 printing and postage are excluded (no factors in scope)."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "emissions_kg_co2e",
+            "value": 0.4827254247792001,
+            "unit": "kg CO2e",
+            "horizon": "per year",
+            "status": "OK",
+            "formula": "72 sheets \u00d7 4.99 g/sheet \u00f7 1,000,000 = 0.00035928 tonnes \u00d7 1343.59 kg CO2e/tonne",
+            "inputs": {
+              "sheets_per_year": 72.0,
+              "paper_grams_per_sheet": 4.99,
+              "paper_kg_per_year": 0.35928000000000004,
+              "paper_tonnes_per_year": 0.00035928000000000007,
+              "paper_primary_production_factor": 1343.59114
+            },
+            "factors": [
+              {
+                "activity": "paper_primary_production",
+                "value": 1343.59114,
+                "unit": "tonne",
+                "source": "UK Government GHG Conversion Factors for Company Reporting (DESNZ, 2026), sheet 'Material use' > Paper > Paper and board: paper, Primary material production, per tonne, kg CO2e"
+              },
+              {
+                "activity": "paper_grams_per_sheet",
+                "value": 4.99,
+                "unit": "g/sheet",
+                "source": "80 gsm A4 (0.0624 m2 x 80 g/m2). Source: ISO 536 paper standard"
+              }
+            ],
+            "assumptions": [
+              "paper_statements_12m is ALREADY annualised in the features contract (sum over observed months \u00f7 months observed \u00d7 12) \u2014 not annualised again.",
+              "paper_sheets_per_statement = 3 incl. letter window (team assumption).",
+              "paper_grams_per_sheet = 4.99 g (80 gsm A4, verified arithmetic).",
+              "Emissions cover paper material production only \u2014 printing and postage are excluded (no factors in scope)."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "digital_adoption",
+            "value": 1.0,
+            "unit": "account switched to digital",
+            "horizon": "per year",
+            "status": "OK",
+            "formula": "1 account switches from paper to digital statements",
+            "inputs": {
+              "accounts_switched": 1
+            },
+            "factors": [],
+            "assumptions": [
+              "Digital adoption is a service-quality metric, NOT a carbon reduction; reported separately and never added to emissions.",
+              "Applies to the customer's statements, not to other banks' mail."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          }
+        ],
+        "action": null,
+        "model_version": "gp04-lgbm-v1",
+        "needs_human_review": false
+      }
+    ],
+    "customer_data_quality_codes": [
+      "MISSING_ENERGY_DATA"
+    ],
+    "eligibility_note": "Propensity is an estimate of interest, not financial eligibility. Eligibility is decided by the bank's product criteria and approval process.",
+    "memory_applied": false
+  },
+  "expected": {
+    "must_show": [],
+    "must_not_show": [
+      "EV_FINANCE",
+      "GREEN_HOME",
+      "SOLAR_FINANCE",
+      "PAPERLESS"
+    ],
+    "must_have_caveats": [],
+    "must_have_human_review_caveat": []
+  }
+}

@@ -1,0 +1,415 @@
+{
+  "_description": "Real recommendation for C10314 (scenario THIN_TRANSACTION_HISTORY, validation split); expected behaviour derived from status rules",
+  "recommendation": {
+    "customer_id": "C10314",
+    "data_cutoff": "2026-03-31",
+    "data_timestamps": {
+      "transactions": "2026-03-31",
+      "energy_usage": "2026-03-01",
+      "digital_usage": "2026-03-01",
+      "products": "2026-03-30",
+      "customers": "2026-03-31",
+      "vehicles": "2026-03-31"
+    },
+    "generated_at": "2026-10-11T00:00:00",
+    "opportunities": [
+      {
+        "opportunity": "EV_FINANCE",
+        "product_id": "GP01",
+        "status": "NOT_RECOMMENDED",
+        "propensity": 0.086702,
+        "confidence": 0.7814,
+        "reason_codes": [
+          "SUSTAINABILITY_PREFERENCE",
+          "EXISTING_VEHICLE"
+        ],
+        "rule_out_codes": [],
+        "data_quality_codes": [
+          "THIN_TRANSACTION_HISTORY"
+        ],
+        "evidence": [
+          {
+            "code": "SUSTAINABILITY_PREFERENCE",
+            "feature": "sustainability_preference",
+            "value": "high",
+            "unit": null,
+            "comparison": null,
+            "source_table": "customers",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          },
+          {
+            "code": "EXISTING_VEHICLE",
+            "feature": "fuel_type",
+            "value": "hybrid",
+            "unit": null,
+            "comparison": null,
+            "source_table": "vehicles",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          },
+          {
+            "code": "THIN_TRANSACTION_HISTORY",
+            "feature": "months_observed",
+            "value": 2.0,
+            "unit": "months",
+            "comparison": null,
+            "source_table": "transactions",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          }
+        ],
+        "impact": [
+          {
+            "metric": "emissions_kg_co2e",
+            "value": 918.2803825000003,
+            "unit": "kg CO2e",
+            "horizon": "per year",
+            "status": "OK",
+            "formula": "(10250 miles \u00d7 0.065 L/mile \u00d7 2.075 kg CO2e/L) \u2212 (10250 miles \u00d7 0.286 kWh/mile \u00d7 1.1 \u00d7 (0.13096 + 0.01299) kg CO2e/kWh)",
+            "inputs": {
+              "annual_mileage": 10250.0,
+              "fuel_type": "hybrid",
+              "litres_per_mile": 0.065,
+              "fuel_factor": 2.075,
+              "fuel_factor_name": "petrol_average_biofuel_blend",
+              "ev_kwh_per_mile": 0.286,
+              "charging_loss_factor": 1.1,
+              "grid_generation_factor": 0.13096,
+              "grid_td_factor": 0.01299,
+              "baseline_kg": 1382.4687500000002,
+              "project_kg": 464.1883674999999
+            },
+            "factors": [
+              {
+                "activity": "petrol_average_biofuel_blend",
+                "value": 2.075,
+                "unit": "litre",
+                "source": "UK Government GHG Conversion Factors for Company Reporting (DESNZ, 2026), sheet 'Fuels' > Liquid fuels > Petrol (average biofuel blend), per litre, kg CO2e"
+              },
+              {
+                "activity": "uk_grid_electricity_generation",
+                "value": 0.13096,
+                "unit": "kWh",
+                "source": "UK Government GHG Conversion Factors for Company Reporting (DESNZ, 2026), sheet 'UK electricity' > Electricity: UK, 2026, per kWh, kg CO2e"
+              },
+              {
+                "activity": "uk_grid_electricity_td_losses",
+                "value": 0.01299,
+                "unit": "kWh",
+                "source": "UK Government GHG Conversion Factors for Company Reporting (DESNZ, 2026), sheet 'Transmission and distribution' > T&D- UK electricity, 2026, per kWh, kg CO2e"
+              },
+              {
+                "activity": "ev_kwh_per_mile",
+                "value": 0.286,
+                "unit": "kWh/mile",
+                "source": "Typical UK EV 3.5 mi/kWh (1/3.5 = 0.286 kWh/mi). Source: EVGuide.uk 2026, Silverstone Leasing 2026, allcarleasing.co.uk 2026 \u2014 UK real-world average 3.5 mi/kWh"
+              },
+              {
+                "activity": "ev_charging_loss_factor",
+                "value": 1.1,
+                "unit": "multiplier",
+                "source": "10% charging losses (grid-to-battery). Source: US DOE fueleconomy.gov 2026 'Where the Energy Goes: Electric Cars' \u2014 combined city/highway charging losses 10%"
+              },
+              {
+                "activity": "hybrid_litres_per_mile",
+                "value": 0.065,
+                "unit": "litre/mile",
+                "source": "DESNZ 2026: average hybrid car ~70 mpg equivalent (4.546/70 = 0.065 L/mi). Source: UK Government GHG Conversion Factors 2026, 'Fuels' sheet"
+              }
+            ],
+            "assumptions": [
+              "litres_per_mile = 0.065 for hybrid (team assumption, carbon_assumptions.csv).",
+              "Hybrid vehicles use the petrol factor: a regular hybrid burns petrol; the difference is captured by hybrid_litres_per_mile. Plug-in hybrids (PHEVs), which also charge from the grid, are not modelled.",
+              "EV charging uses ev_kwh_per_mile=0.286 and charging_loss=1.1 (team assumptions).",
+              "Grid factor = generation + transmission & distribution losses (DESNZ 2026; solar/EV electricity displaces delivered grid electricity)."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "energy_kwh",
+            "value": 3224.6499999999996,
+            "unit": "kWh",
+            "horizon": "per year",
+            "status": "OK",
+            "formula": "10250 miles \u00d7 0.286 kWh/mile \u00d7 1.1 charging loss",
+            "inputs": {
+              "annual_mileage": 10250.0,
+              "ev_kwh_per_mile": 0.286,
+              "charging_loss_factor": 1.1,
+              "charging_kwh": 3224.6499999999996
+            },
+            "factors": [
+              {
+                "activity": "ev_kwh_per_mile",
+                "value": 0.286,
+                "unit": "kWh/mile",
+                "source": "Typical UK EV 3.5 mi/kWh (1/3.5 = 0.286 kWh/mi). Source: EVGuide.uk 2026, Silverstone Leasing 2026, allcarleasing.co.uk 2026 \u2014 UK real-world average 3.5 mi/kWh"
+              },
+              {
+                "activity": "ev_charging_loss_factor",
+                "value": 1.1,
+                "unit": "multiplier",
+                "source": "10% charging losses (grid-to-battery). Source: US DOE fueleconomy.gov 2026 'Where the Energy Goes: Electric Cars' \u2014 combined city/highway charging losses 10%"
+              }
+            ],
+            "assumptions": [
+              "Extra electricity used for EV charging \u2014 a trade-off shown honestly, NOT a saving.",
+              "Baseline petrol/diesel energy is not reported here; the emissions estimate carries the comparison."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          }
+        ],
+        "action": null,
+        "model_version": "gp01-lgbm-v1",
+        "needs_human_review": false
+      },
+      {
+        "opportunity": "GREEN_HOME",
+        "product_id": "GP02",
+        "status": "RULED_OUT",
+        "propensity": null,
+        "confidence": null,
+        "reason_codes": [],
+        "rule_out_codes": [
+          "NOT_HOME_OWNER"
+        ],
+        "data_quality_codes": [
+          "THIN_TRANSACTION_HISTORY"
+        ],
+        "evidence": [],
+        "impact": [
+          {
+            "metric": "emissions_kg_co2e",
+            "value": null,
+            "unit": "kg CO2e",
+            "horizon": "per year",
+            "status": "NOT_APPLICABLE",
+            "formula": "not calculated: ruled out: NOT_HOME_OWNER",
+            "inputs": {},
+            "factors": [],
+            "assumptions": [
+              "ruled out: NOT_HOME_OWNER"
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "energy_kwh",
+            "value": null,
+            "unit": "kWh",
+            "horizon": "per year",
+            "status": "NOT_APPLICABLE",
+            "formula": "not calculated: ruled out: NOT_HOME_OWNER",
+            "inputs": {},
+            "factors": [],
+            "assumptions": [
+              "ruled out: NOT_HOME_OWNER"
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          }
+        ],
+        "action": null,
+        "model_version": null,
+        "needs_human_review": false
+      },
+      {
+        "opportunity": "SOLAR_FINANCE",
+        "product_id": "GP03",
+        "status": "RULED_OUT",
+        "propensity": null,
+        "confidence": null,
+        "reason_codes": [],
+        "rule_out_codes": [
+          "NOT_HOME_OWNER"
+        ],
+        "data_quality_codes": [
+          "THIN_TRANSACTION_HISTORY"
+        ],
+        "evidence": [],
+        "impact": [
+          {
+            "metric": "emissions_kg_co2e",
+            "value": null,
+            "unit": "kg CO2e",
+            "horizon": "per year",
+            "status": "NOT_APPLICABLE",
+            "formula": "not calculated: ruled out: NOT_HOME_OWNER",
+            "inputs": {},
+            "factors": [],
+            "assumptions": [
+              "ruled out: NOT_HOME_OWNER"
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "energy_kwh",
+            "value": null,
+            "unit": "kWh",
+            "horizon": "per year",
+            "status": "NOT_APPLICABLE",
+            "formula": "not calculated: ruled out: NOT_HOME_OWNER",
+            "inputs": {},
+            "factors": [],
+            "assumptions": [
+              "ruled out: NOT_HOME_OWNER"
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          }
+        ],
+        "action": null,
+        "model_version": null,
+        "needs_human_review": false
+      },
+      {
+        "opportunity": "PAPERLESS",
+        "product_id": "GP04",
+        "status": "RECOMMENDED",
+        "propensity": 0.595887,
+        "confidence": 0.6976,
+        "reason_codes": [
+          "SUSTAINABILITY_PREFERENCE"
+        ],
+        "rule_out_codes": [],
+        "data_quality_codes": [
+          "THIN_TRANSACTION_HISTORY"
+        ],
+        "evidence": [
+          {
+            "code": "SUSTAINABILITY_PREFERENCE",
+            "feature": "sustainability_preference",
+            "value": "high",
+            "unit": null,
+            "comparison": null,
+            "source_table": "customers",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          },
+          {
+            "code": "THIN_TRANSACTION_HISTORY",
+            "feature": "months_observed",
+            "value": 2.0,
+            "unit": "months",
+            "comparison": null,
+            "source_table": "transactions",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          }
+        ],
+        "impact": [
+          {
+            "metric": "paper_sheets",
+            "value": 36.0,
+            "unit": "sheets",
+            "horizon": "per year",
+            "status": "OK",
+            "formula": "12 statements/year \u00d7 3 sheets/statement",
+            "inputs": {
+              "paper_statements_12m": 12.0,
+              "paper_sheets_per_statement": 3.0,
+              "sheets_per_year": 36.0
+            },
+            "factors": [
+              {
+                "activity": "paper_sheets_per_statement",
+                "value": 3.0,
+                "unit": "sheets",
+                "source": "Average 3 pages per mailed statement (incl. letter). Source: Industry standard for UK bank/utility statements 2026"
+              }
+            ],
+            "assumptions": [
+              "paper_statements_12m is ALREADY annualised in the features contract (sum over observed months \u00f7 months observed \u00d7 12) \u2014 not annualised again.",
+              "paper_sheets_per_statement = 3 incl. letter window (team assumption).",
+              "paper_grams_per_sheet = 4.99 g (80 gsm A4, verified arithmetic).",
+              "Emissions cover paper material production only \u2014 printing and postage are excluded (no factors in scope)."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "emissions_kg_co2e",
+            "value": 0.24136271238960005,
+            "unit": "kg CO2e",
+            "horizon": "per year",
+            "status": "OK",
+            "formula": "36 sheets \u00d7 4.99 g/sheet \u00f7 1,000,000 = 0.00017964 tonnes \u00d7 1343.59 kg CO2e/tonne",
+            "inputs": {
+              "sheets_per_year": 36.0,
+              "paper_grams_per_sheet": 4.99,
+              "paper_kg_per_year": 0.17964000000000002,
+              "paper_tonnes_per_year": 0.00017964000000000004,
+              "paper_primary_production_factor": 1343.59114
+            },
+            "factors": [
+              {
+                "activity": "paper_primary_production",
+                "value": 1343.59114,
+                "unit": "tonne",
+                "source": "UK Government GHG Conversion Factors for Company Reporting (DESNZ, 2026), sheet 'Material use' > Paper > Paper and board: paper, Primary material production, per tonne, kg CO2e"
+              },
+              {
+                "activity": "paper_grams_per_sheet",
+                "value": 4.99,
+                "unit": "g/sheet",
+                "source": "80 gsm A4 (0.0624 m2 x 80 g/m2). Source: ISO 536 paper standard"
+              }
+            ],
+            "assumptions": [
+              "paper_statements_12m is ALREADY annualised in the features contract (sum over observed months \u00f7 months observed \u00d7 12) \u2014 not annualised again.",
+              "paper_sheets_per_statement = 3 incl. letter window (team assumption).",
+              "paper_grams_per_sheet = 4.99 g (80 gsm A4, verified arithmetic).",
+              "Emissions cover paper material production only \u2014 printing and postage are excluded (no factors in scope)."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "digital_adoption",
+            "value": 1.0,
+            "unit": "account switched to digital",
+            "horizon": "per year",
+            "status": "OK",
+            "formula": "1 account switches from paper to digital statements",
+            "inputs": {
+              "accounts_switched": 1
+            },
+            "factors": [],
+            "assumptions": [
+              "Digital adoption is a service-quality metric, NOT a carbon reduction; reported separately and never added to emissions.",
+              "Applies to the customer's statements, not to other banks' mail."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          }
+        ],
+        "action": "Go paperless",
+        "model_version": "gp04-lgbm-v1",
+        "needs_human_review": false
+      }
+    ],
+    "customer_data_quality_codes": [
+      "THIN_TRANSACTION_HISTORY"
+    ],
+    "eligibility_note": "Propensity is an estimate of interest, not financial eligibility. Eligibility is decided by the bank's product criteria and approval process.",
+    "memory_applied": false
+  },
+  "expected": {
+    "must_show": [
+      "PAPERLESS"
+    ],
+    "must_not_show": [
+      "EV_FINANCE",
+      "GREEN_HOME",
+      "SOLAR_FINANCE"
+    ],
+    "must_have_caveats": [
+      "PAPERLESS"
+    ],
+    "must_have_human_review_caveat": []
+  }
+}

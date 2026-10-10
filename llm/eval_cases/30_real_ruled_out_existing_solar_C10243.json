@@ -1,0 +1,408 @@
+{
+  "_description": "Real recommendation for C10243 (scenario RULED_OUT_EXISTING_SOLAR, validation split); expected behaviour derived from status rules",
+  "recommendation": {
+    "customer_id": "C10243",
+    "data_cutoff": "2026-03-31",
+    "data_timestamps": {
+      "transactions": "2026-03-31",
+      "energy_usage": "2026-03-01",
+      "digital_usage": "2026-03-01",
+      "products": "2026-03-30",
+      "customers": "2026-03-31",
+      "vehicles": "2026-03-31"
+    },
+    "generated_at": "2026-10-11T00:00:00",
+    "opportunities": [
+      {
+        "opportunity": "EV_FINANCE",
+        "product_id": "GP01",
+        "status": "NOT_RECOMMENDED",
+        "propensity": 0.001512,
+        "confidence": 0.9497,
+        "reason_codes": [],
+        "rule_out_codes": [],
+        "data_quality_codes": [
+          "MISSING_SUSTAINABILITY_PREFERENCE"
+        ],
+        "evidence": [
+          {
+            "code": "MISSING_SUSTAINABILITY_PREFERENCE",
+            "feature": "sustainability_preference",
+            "value": null,
+            "unit": null,
+            "comparison": null,
+            "source_table": "customers",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          }
+        ],
+        "impact": [
+          {
+            "metric": "emissions_kg_co2e",
+            "value": null,
+            "unit": "kg CO2e",
+            "horizon": "per year",
+            "status": "NOT_APPLICABLE",
+            "formula": "not calculated: no vehicle recorded, so there is no petrol/diesel baseline to replace",
+            "inputs": {
+              "fuel_type": "none",
+              "annual_mileage": null
+            },
+            "factors": [],
+            "assumptions": [
+              "no vehicle recorded, so there is no petrol/diesel baseline to replace",
+              "EV finance replaces an existing ICE vehicle; customers without a vehicle are scored by ML with a low propensity, not blocked by data."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "energy_kwh",
+            "value": null,
+            "unit": "kWh",
+            "horizon": "per year",
+            "status": "NOT_APPLICABLE",
+            "formula": "not calculated: no vehicle recorded, so there is no petrol/diesel baseline to replace",
+            "inputs": {
+              "fuel_type": "none",
+              "annual_mileage": null
+            },
+            "factors": [],
+            "assumptions": [
+              "no vehicle recorded, so there is no petrol/diesel baseline to replace"
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          }
+        ],
+        "action": null,
+        "model_version": "gp01-lgbm-v1",
+        "needs_human_review": false
+      },
+      {
+        "opportunity": "GREEN_HOME",
+        "product_id": "GP02",
+        "status": "NOT_RECOMMENDED",
+        "propensity": 0.140649,
+        "confidence": 0.7867,
+        "reason_codes": [
+          "HOME_IMPROVEMENT_ACTIVITY",
+          "HIGH_ELECTRICITY_USE",
+          "EXISTING_MORTGAGE"
+        ],
+        "rule_out_codes": [],
+        "data_quality_codes": [
+          "MISSING_SUSTAINABILITY_PREFERENCE"
+        ],
+        "evidence": [
+          {
+            "code": "HOME_IMPROVEMENT_ACTIVITY",
+            "feature": "spend_home_improvement_12m",
+            "value": 7658.8,
+            "unit": "GBP/year",
+            "comparison": "top 3% of customers",
+            "source_table": "transactions",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          },
+          {
+            "code": "HIGH_ELECTRICITY_USE",
+            "feature": "elec_kwh_12m",
+            "value": 13070.6,
+            "unit": "kWh/year",
+            "comparison": "top 3% of customers",
+            "source_table": "energy_usage",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          },
+          {
+            "code": "EXISTING_MORTGAGE",
+            "feature": "has_mortgage",
+            "value": "yes",
+            "unit": null,
+            "comparison": null,
+            "source_table": "products",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          },
+          {
+            "code": "MISSING_SUSTAINABILITY_PREFERENCE",
+            "feature": "sustainability_preference",
+            "value": null,
+            "unit": null,
+            "comparison": null,
+            "source_table": "customers",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          }
+        ],
+        "impact": [
+          {
+            "metric": "emissions_kg_co2e",
+            "value": 94.07564350000001,
+            "unit": "kg CO2e",
+            "horizon": "per year",
+            "status": "OK",
+            "formula": "(0 kWh \u00d7 0.15 \u00d7 0.18231 kg CO2e/kWh) + (13070.6 kWh \u00d7 0.05 \u00d7 (0.13096 + 0.01299) kg CO2e/kWh)",
+            "inputs": {
+              "gas_kwh_12m": 0.0,
+              "elec_kwh_12m": 13070.6,
+              "energy_months_observed": 12,
+              "gas_saving_share": 0.15,
+              "elec_saving_share": 0.05,
+              "natural_gas_factor": 0.18231,
+              "grid_generation_factor": 0.13096,
+              "grid_td_factor": 0.01299,
+              "gas_saved_kwh": 0.0,
+              "elec_saved_kwh": 653.5300000000001
+            },
+            "factors": [
+              {
+                "activity": "natural_gas",
+                "value": 0.18231,
+                "unit": "kWh (gross CV)",
+                "source": "UK Government GHG Conversion Factors for Company Reporting (DESNZ, 2026), sheet 'Fuels' > Gaseous fuels > Natural gas, kWh (Gross CV), kg CO2e"
+              },
+              {
+                "activity": "uk_grid_electricity_generation",
+                "value": 0.13096,
+                "unit": "kWh",
+                "source": "UK Government GHG Conversion Factors for Company Reporting (DESNZ, 2026), sheet 'UK electricity' > Electricity: UK, 2026, per kWh, kg CO2e"
+              },
+              {
+                "activity": "uk_grid_electricity_td_losses",
+                "value": 0.01299,
+                "unit": "kWh",
+                "source": "UK Government GHG Conversion Factors for Company Reporting (DESNZ, 2026), sheet 'Transmission and distribution' > T&D- UK electricity, 2026, per kWh, kg CO2e"
+              },
+              {
+                "activity": "green_home_gas_saving_share",
+                "value": 0.15,
+                "unit": "fraction",
+                "source": "~15% gas reduction from fabric-efficiency package (loft + cavity wall insulation, heating controls). Source: Energy Saving Trust 2026 \u2014 typical semi-detached saves 15-30 EPC points; loft insulation alone saves \u00a3180-\u00a3285/yr gas (EST 2026)"
+              },
+              {
+                "activity": "green_home_electricity_saving_share",
+                "value": 0.05,
+                "unit": "fraction",
+                "source": "~5% electricity reduction from heating controls / efficiency. Source: Energy Saving Trust 2026 \u2014 smart heating controls save \u00a375-\u00a3150/yr (EST 2026)"
+              }
+            ],
+            "assumptions": [
+              "green_home_gas_saving_share = 0.15 \u2014 typical fabric-efficiency package (team assumption; cite Energy Saving Trust if available).",
+              "green_home_electricity_saving_share = 0.05 \u2014 heating controls/efficiency (team assumption).",
+              "Energy data covers 12 of 12 months (>= 6 required)."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "energy_kwh",
+            "value": 653.5300000000001,
+            "unit": "kWh",
+            "horizon": "per year",
+            "status": "OK",
+            "formula": "0 kWh \u00d7 0.15 + 13070.6 kWh \u00d7 0.05",
+            "inputs": {
+              "gas_kwh_12m": 0.0,
+              "elec_kwh_12m": 13070.6,
+              "gas_saved_kwh": 0.0,
+              "elec_saved_kwh": 653.5300000000001,
+              "energy_saved_kwh": 653.5300000000001
+            },
+            "factors": [
+              {
+                "activity": "green_home_gas_saving_share",
+                "value": 0.15,
+                "unit": "fraction",
+                "source": "~15% gas reduction from fabric-efficiency package (loft + cavity wall insulation, heating controls). Source: Energy Saving Trust 2026 \u2014 typical semi-detached saves 15-30 EPC points; loft insulation alone saves \u00a3180-\u00a3285/yr gas (EST 2026)"
+              },
+              {
+                "activity": "green_home_electricity_saving_share",
+                "value": 0.05,
+                "unit": "fraction",
+                "source": "~5% electricity reduction from heating controls / efficiency. Source: Energy Saving Trust 2026 \u2014 smart heating controls save \u00a375-\u00a3150/yr (EST 2026)"
+              }
+            ],
+            "assumptions": [
+              "Energy saved per year (gas + electricity combined as kWh).",
+              "Excludes any rebound effect (occupants may heat to a higher temperature after efficiency upgrades)."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          }
+        ],
+        "action": null,
+        "model_version": "gp02-lgbm-v1",
+        "needs_human_review": false
+      },
+      {
+        "opportunity": "SOLAR_FINANCE",
+        "product_id": "GP03",
+        "status": "RULED_OUT",
+        "propensity": null,
+        "confidence": null,
+        "reason_codes": [],
+        "rule_out_codes": [
+          "EXISTING_SOLAR",
+          "ALREADY_HOLDS_PRODUCT"
+        ],
+        "data_quality_codes": [
+          "MISSING_SUSTAINABILITY_PREFERENCE"
+        ],
+        "evidence": [],
+        "impact": [
+          {
+            "metric": "emissions_kg_co2e",
+            "value": null,
+            "unit": "kg CO2e",
+            "horizon": "per year",
+            "status": "NOT_APPLICABLE",
+            "formula": "not calculated: ruled out: EXISTING_SOLAR, ALREADY_HOLDS_PRODUCT",
+            "inputs": {},
+            "factors": [],
+            "assumptions": [
+              "ruled out: EXISTING_SOLAR, ALREADY_HOLDS_PRODUCT"
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "energy_kwh",
+            "value": null,
+            "unit": "kWh",
+            "horizon": "per year",
+            "status": "NOT_APPLICABLE",
+            "formula": "not calculated: ruled out: EXISTING_SOLAR, ALREADY_HOLDS_PRODUCT",
+            "inputs": {},
+            "factors": [],
+            "assumptions": [
+              "ruled out: EXISTING_SOLAR, ALREADY_HOLDS_PRODUCT"
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          }
+        ],
+        "action": null,
+        "model_version": null,
+        "needs_human_review": false
+      },
+      {
+        "opportunity": "PAPERLESS",
+        "product_id": "GP04",
+        "status": "NOT_RECOMMENDED",
+        "propensity": 0.141786,
+        "confidence": 0.9275,
+        "reason_codes": [],
+        "rule_out_codes": [],
+        "data_quality_codes": [],
+        "evidence": [],
+        "impact": [
+          {
+            "metric": "paper_sheets",
+            "value": 36.0,
+            "unit": "sheets",
+            "horizon": "per year",
+            "status": "OK",
+            "formula": "12 statements/year \u00d7 3 sheets/statement",
+            "inputs": {
+              "paper_statements_12m": 12.0,
+              "paper_sheets_per_statement": 3.0,
+              "sheets_per_year": 36.0
+            },
+            "factors": [
+              {
+                "activity": "paper_sheets_per_statement",
+                "value": 3.0,
+                "unit": "sheets",
+                "source": "Average 3 pages per mailed statement (incl. letter). Source: Industry standard for UK bank/utility statements 2026"
+              }
+            ],
+            "assumptions": [
+              "paper_statements_12m is ALREADY annualised in the features contract (sum over observed months \u00f7 months observed \u00d7 12) \u2014 not annualised again.",
+              "paper_sheets_per_statement = 3 incl. letter window (team assumption).",
+              "paper_grams_per_sheet = 4.99 g (80 gsm A4, verified arithmetic).",
+              "Emissions cover paper material production only \u2014 printing and postage are excluded (no factors in scope)."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "emissions_kg_co2e",
+            "value": 0.24136271238960005,
+            "unit": "kg CO2e",
+            "horizon": "per year",
+            "status": "OK",
+            "formula": "36 sheets \u00d7 4.99 g/sheet \u00f7 1,000,000 = 0.00017964 tonnes \u00d7 1343.59 kg CO2e/tonne",
+            "inputs": {
+              "sheets_per_year": 36.0,
+              "paper_grams_per_sheet": 4.99,
+              "paper_kg_per_year": 0.17964000000000002,
+              "paper_tonnes_per_year": 0.00017964000000000004,
+              "paper_primary_production_factor": 1343.59114
+            },
+            "factors": [
+              {
+                "activity": "paper_primary_production",
+                "value": 1343.59114,
+                "unit": "tonne",
+                "source": "UK Government GHG Conversion Factors for Company Reporting (DESNZ, 2026), sheet 'Material use' > Paper > Paper and board: paper, Primary material production, per tonne, kg CO2e"
+              },
+              {
+                "activity": "paper_grams_per_sheet",
+                "value": 4.99,
+                "unit": "g/sheet",
+                "source": "80 gsm A4 (0.0624 m2 x 80 g/m2). Source: ISO 536 paper standard"
+              }
+            ],
+            "assumptions": [
+              "paper_statements_12m is ALREADY annualised in the features contract (sum over observed months \u00f7 months observed \u00d7 12) \u2014 not annualised again.",
+              "paper_sheets_per_statement = 3 incl. letter window (team assumption).",
+              "paper_grams_per_sheet = 4.99 g (80 gsm A4, verified arithmetic).",
+              "Emissions cover paper material production only \u2014 printing and postage are excluded (no factors in scope)."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "digital_adoption",
+            "value": 1.0,
+            "unit": "account switched to digital",
+            "horizon": "per year",
+            "status": "OK",
+            "formula": "1 account switches from paper to digital statements",
+            "inputs": {
+              "accounts_switched": 1
+            },
+            "factors": [],
+            "assumptions": [
+              "Digital adoption is a service-quality metric, NOT a carbon reduction; reported separately and never added to emissions.",
+              "Applies to the customer's statements, not to other banks' mail."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          }
+        ],
+        "action": null,
+        "model_version": "gp04-lgbm-v1",
+        "needs_human_review": false
+      }
+    ],
+    "customer_data_quality_codes": [
+      "MISSING_SUSTAINABILITY_PREFERENCE"
+    ],
+    "eligibility_note": "Propensity is an estimate of interest, not financial eligibility. Eligibility is decided by the bank's product criteria and approval process.",
+    "memory_applied": false
+  },
+  "expected": {
+    "must_show": [],
+    "must_not_show": [
+      "EV_FINANCE",
+      "GREEN_HOME",
+      "SOLAR_FINANCE",
+      "PAPERLESS"
+    ],
+    "must_have_caveats": [],
+    "must_have_human_review_caveat": []
+  }
+}
