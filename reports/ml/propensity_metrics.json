@@ -1,0 +1,505 @@
+{
+  "GP01": {
+    "product": "GP01",
+    "population": "applicable customers",
+    "n_applicable": 19257,
+    "n_train": 13480,
+    "n_train_positives": 910,
+    "train_take_up": 0.06750741839762611,
+    "n_val": 2886,
+    "n_val_positives": 198,
+    "n_estimators": 138,
+    "cv_best_iterations": [
+      165,
+      103,
+      174,
+      138,
+      108
+    ],
+    "calibration": "sigmoid",
+    "calibration_cv_brier": {
+      "isotonic": 0.05756577183885278,
+      "sigmoid": 0.0572359574243825
+    },
+    "val": {
+      "prevalence": {
+        "roc_auc": 0.5,
+        "roc_auc_ci": [
+          0.5,
+          0.5
+        ],
+        "pr_auc": 0.06860706860706861,
+        "pr_auc_ci": [
+          0.060291060291060294,
+          0.07726957726957727
+        ],
+        "precision_at_10pct": 0.06228373702422145,
+        "lift_at_10pct": 0.9078326517772883,
+        "brier": 0.06390134797479671
+      },
+      "rule_score": {
+        "roc_auc": 0.697477002164502,
+        "roc_auc_ci": [
+          0.6568301706178484,
+          0.7394628121813093
+        ],
+        "pr_auc": 0.1874229916055467,
+        "pr_auc_ci": [
+          0.14592998615781402,
+          0.24008254893004013
+        ],
+        "precision_at_10pct": 0.22145328719723184,
+        "lift_at_10pct": 3.22784942854147,
+        "brier": null
+      },
+      "logreg": {
+        "roc_auc": 0.8054221530784031,
+        "roc_auc_ci": [
+          0.7795102753846309,
+          0.8321755414424309
+        ],
+        "pr_auc": 0.23199197513174435,
+        "pr_auc_ci": [
+          0.1861340181365945,
+          0.2908961327347138
+        ],
+        "precision_at_10pct": 0.2491349480968858,
+        "lift_at_10pct": 3.6313306071091533,
+        "brier": 0.058062883845841254
+      },
+      "lgbm_uncalibrated": {
+        "roc_auc": 0.7923891068422317,
+        "roc_auc_ci": [
+          0.7655105412269771,
+          0.8205543817026593
+        ],
+        "pr_auc": 0.22468797022640838,
+        "pr_auc_ci": [
+          0.17888586896132824,
+          0.2817973440798806
+        ],
+        "precision_at_10pct": 0.2491349480968858,
+        "lift_at_10pct": 3.6313306071091533,
+        "brier": 0.05842003947836743
+      },
+      "lgbm": {
+        "roc_auc": 0.7923891068422317,
+        "roc_auc_ci": [
+          0.7655105412269771,
+          0.8205543817026593
+        ],
+        "pr_auc": 0.22468797022640838,
+        "pr_auc_ci": [
+          0.17888586896132824,
+          0.2817973440798806
+        ],
+        "precision_at_10pct": 0.2491349480968858,
+        "lift_at_10pct": 3.6313306071091533,
+        "brier": 0.0584155891283261
+      },
+      "lgbm_minus_logreg_auc_ci": [
+        -0.022585797544122193,
+        -0.003819116069982088
+      ],
+      "base_rate": 0.06860706860706861,
+      "n": 2886,
+      "positives": 198
+    },
+    "gain_importance": {
+      "spend_fuel_12m": 0.2977,
+      "annual_mileage": 0.174,
+      "spend_automotive_12m": 0.1329,
+      "sustainability_pref_ord": 0.1027,
+      "income_band_ord": 0.0836,
+      "fuel_txn_count_12m": 0.0574,
+      "age": 0.0473,
+      "vehicle_age": 0.0444,
+      "region": 0.0293,
+      "has_vehicle": 0.0093,
+      "fuel_type": 0.0088,
+      "flag_thin_history": 0.0061,
+      "has_vehicle_loan": 0.0037,
+      "flag_missing_energy": 0.0025,
+      "flag_missing_pref": 0.0002,
+      "flag_missing_mileage": 0.0001,
+      "flag_missing_demographics": 0.0,
+      "flag_conflict_ev_fuel": 0.0
+    },
+    "seconds": 57.4
+  },
+  "GP02": {
+    "product": "GP02",
+    "population": "applicable customers",
+    "n_applicable": 11808,
+    "n_train": 8265,
+    "n_train_positives": 495,
+    "train_take_up": 0.05989110707803993,
+    "n_val": 1781,
+    "n_val_positives": 108,
+    "n_estimators": 134,
+    "cv_best_iterations": [
+      134,
+      72,
+      135,
+      156,
+      175
+    ],
+    "calibration": "sigmoid",
+    "calibration_cv_brier": {
+      "isotonic": 0.05074520769508851,
+      "sigmoid": 0.05042778562671525
+    },
+    "val": {
+      "prevalence": {
+        "roc_auc": 0.5,
+        "roc_auc_ci": [
+          0.5,
+          0.5
+        ],
+        "pr_auc": 0.060640089837170126,
+        "pr_auc_ci": [
+          0.04884896125772038,
+          0.07132229084783828
+        ],
+        "precision_at_10pct": 0.0782122905027933,
+        "lift_at_10pct": 1.2897786054210636,
+        "brier": 0.05696343031688353
+      },
+      "rule_score": {
+        "roc_auc": 0.7461867127139092,
+        "roc_auc_ci": [
+          0.7013117648866558,
+          0.7879415528850198
+        ],
+        "pr_auc": 0.19331352614546715,
+        "pr_auc_ci": [
+          0.1360639054570969,
+          0.2729529841601941
+        ],
+        "precision_at_10pct": 0.2011173184357542,
+        "lift_at_10pct": 3.316573556797021,
+        "brier": null
+      },
+      "logreg": {
+        "roc_auc": 0.8079021938854574,
+        "roc_auc_ci": [
+          0.7701111816128621,
+          0.8471724460756642
+        ],
+        "pr_auc": 0.2500213716685505,
+        "pr_auc_ci": [
+          0.18155593683924381,
+          0.33801513076954126
+        ],
+        "precision_at_10pct": 0.26256983240223464,
+        "lift_at_10pct": 4.329971032484999,
+        "brier": 0.05140337712747473
+      },
+      "lgbm_uncalibrated": {
+        "roc_auc": 0.7951561842775232,
+        "roc_auc_ci": [
+          0.7554984490118855,
+          0.8345441037172256
+        ],
+        "pr_auc": 0.2335713978568281,
+        "pr_auc_ci": [
+          0.16786388118160636,
+          0.3283666676940532
+        ],
+        "precision_at_10pct": 0.21787709497206703,
+        "lift_at_10pct": 3.5929546865301054,
+        "brier": 0.05200863594403559
+      },
+      "lgbm": {
+        "roc_auc": 0.7951561842775232,
+        "roc_auc_ci": [
+          0.7554984490118855,
+          0.8345441037172256
+        ],
+        "pr_auc": 0.2335713978568281,
+        "pr_auc_ci": [
+          0.16786388118160636,
+          0.3283666676940532
+        ],
+        "precision_at_10pct": 0.21787709497206703,
+        "lift_at_10pct": 3.5929546865301054,
+        "brier": 0.05203055547395861
+      },
+      "lgbm_minus_logreg_auc_ci": [
+        -0.033643039332458546,
+        0.0073203017454364135
+      ],
+      "base_rate": 0.060640089837170126,
+      "n": 1781,
+      "positives": 108
+    },
+    "gain_importance": {
+      "spend_home_improvement_12m": 0.2512,
+      "gas_kwh_12m": 0.2023,
+      "elec_kwh_12m": 0.1249,
+      "income_band_ord": 0.0931,
+      "spend_utilities_12m": 0.0817,
+      "sustainability_pref_ord": 0.0682,
+      "age": 0.0625,
+      "spend_electricity_12m": 0.0354,
+      "spend_gas_12m": 0.0341,
+      "region": 0.0266,
+      "has_mortgage": 0.0171,
+      "flag_missing_mileage": 0.0012,
+      "flag_conflict_ev_fuel": 0.0008,
+      "flag_thin_history": 0.0005,
+      "flag_missing_pref": 0.0004,
+      "flag_missing_energy": 0.0,
+      "flag_missing_demographics": 0.0
+    },
+    "seconds": 33.1
+  },
+  "GP03": {
+    "product": "GP03",
+    "population": "applicable customers",
+    "n_applicable": 11413,
+    "n_train": 7963,
+    "n_train_positives": 411,
+    "train_take_up": 0.051613713424588724,
+    "n_val": 1740,
+    "n_val_positives": 95,
+    "n_estimators": 121,
+    "cv_best_iterations": [
+      135,
+      126,
+      103,
+      96,
+      146
+    ],
+    "calibration": "sigmoid",
+    "calibration_cv_brier": {
+      "isotonic": 0.03820544554386473,
+      "sigmoid": 0.037854612794978745
+    },
+    "val": {
+      "prevalence": {
+        "roc_auc": 0.5,
+        "roc_auc_ci": [
+          0.5,
+          0.5
+        ],
+        "pr_auc": 0.05459770114942529,
+        "pr_auc_ci": [
+          0.044252873563218394,
+          0.06551724137931035
+        ],
+        "precision_at_10pct": 0.05172413793103448,
+        "lift_at_10pct": 0.9473684210526315,
+        "brier": 0.05162569636136532
+      },
+      "rule_score": {
+        "roc_auc": 0.8563045912653975,
+        "roc_auc_ci": [
+          0.8197478468934501,
+          0.892358675035522
+        ],
+        "pr_auc": 0.35827404583122435,
+        "pr_auc_ci": [
+          0.26607634931390545,
+          0.4583679973691426
+        ],
+        "precision_at_10pct": 0.29310344827586204,
+        "lift_at_10pct": 5.368421052631578,
+        "brier": null
+      },
+      "logreg": {
+        "roc_auc": 0.9016029435290354,
+        "roc_auc_ci": [
+          0.8678572157866506,
+          0.933037102887679
+        ],
+        "pr_auc": 0.5573291685639825,
+        "pr_auc_ci": [
+          0.4653339535071033,
+          0.6609177668985337
+        ],
+        "precision_at_10pct": 0.3563218390804598,
+        "lift_at_10pct": 6.526315789473684,
+        "brier": 0.03409577092998448
+      },
+      "lgbm_uncalibrated": {
+        "roc_auc": 0.9055447128459445,
+        "roc_auc_ci": [
+          0.8708312171333633,
+          0.9377841902691764
+        ],
+        "pr_auc": 0.5752998056565629,
+        "pr_auc_ci": [
+          0.4844155158156962,
+          0.6707544006093151
+        ],
+        "precision_at_10pct": 0.3735632183908046,
+        "lift_at_10pct": 6.842105263157894,
+        "brier": 0.03395966150451397
+      },
+      "lgbm": {
+        "roc_auc": 0.9055447128459445,
+        "roc_auc_ci": [
+          0.8708312171333633,
+          0.9377841902691764
+        ],
+        "pr_auc": 0.5752998056565629,
+        "pr_auc_ci": [
+          0.4844155158156962,
+          0.6707544006093151
+        ],
+        "precision_at_10pct": 0.3735632183908046,
+        "lift_at_10pct": 6.842105263157894,
+        "brier": 0.033832076656308524
+      },
+      "lgbm_minus_logreg_auc_ci": [
+        -0.007780966282315635,
+        0.01522840403443969
+      ],
+      "base_rate": 0.05459770114942529,
+      "n": 1740,
+      "positives": 95
+    },
+    "gain_importance": {
+      "elec_kwh_12m": 0.5154,
+      "income_band_ord": 0.1148,
+      "spend_electricity_12m": 0.1024,
+      "spend_utilities_12m": 0.1004,
+      "age": 0.0602,
+      "sustainability_pref_ord": 0.0557,
+      "region": 0.0388,
+      "flag_missing_mileage": 0.0047,
+      "has_mortgage": 0.0037,
+      "flag_conflict_ev_fuel": 0.0022,
+      "flag_missing_pref": 0.0009,
+      "flag_thin_history": 0.0005,
+      "flag_missing_energy": 0.0003,
+      "flag_missing_demographics": 0.0
+    },
+    "seconds": 13.8
+  },
+  "GP04": {
+    "product": "GP04",
+    "population": "applicable customers",
+    "n_applicable": 8066,
+    "n_train": 5703,
+    "n_train_positives": 1251,
+    "train_take_up": 0.2193582325092057,
+    "n_val": 1165,
+    "n_val_positives": 270,
+    "n_estimators": 122,
+    "cv_best_iterations": [
+      76,
+      115,
+      150,
+      170,
+      101
+    ],
+    "calibration": "sigmoid",
+    "calibration_cv_brier": {
+      "isotonic": 0.12578476492612545,
+      "sigmoid": 0.12555622968016952
+    },
+    "val": {
+      "prevalence": {
+        "roc_auc": 0.5,
+        "roc_auc_ci": [
+          0.5,
+          0.5
+        ],
+        "pr_auc": 0.2317596566523605,
+        "pr_auc_ci": [
+          0.20686695278969958,
+          0.25665236051502144
+        ],
+        "precision_at_10pct": 0.24786324786324787,
+        "lift_at_10pct": 1.0694840139284585,
+        "brier": 0.1782009135215189
+      },
+      "rule_score": {
+        "roc_auc": 0.8210097248086076,
+        "roc_auc_ci": [
+          0.7941170853367292,
+          0.8466180541265204
+        ],
+        "pr_auc": 0.5956131887878608,
+        "pr_auc_ci": [
+          0.5351727663631143,
+          0.6553553121014501
+        ],
+        "precision_at_10pct": 0.6923076923076923,
+        "lift_at_10pct": 2.9871794871794872,
+        "brier": null
+      },
+      "logreg": {
+        "roc_auc": 0.8481771156631491,
+        "roc_auc_ci": [
+          0.8233309558186398,
+          0.8735160479023482
+        ],
+        "pr_auc": 0.6413686389114979,
+        "pr_auc_ci": [
+          0.5811864217159919,
+          0.7005913429998609
+        ],
+        "precision_at_10pct": 0.7692307692307693,
+        "lift_at_10pct": 3.3190883190883196,
+        "brier": 0.12501286126222105
+      },
+      "lgbm_uncalibrated": {
+        "roc_auc": 0.8444837575005173,
+        "roc_auc_ci": [
+          0.8190308538959137,
+          0.8701090898928839
+        ],
+        "pr_auc": 0.6443824000406375,
+        "pr_auc_ci": [
+          0.5845789893008041,
+          0.7026364705928165
+        ],
+        "precision_at_10pct": 0.7521367521367521,
+        "lift_at_10pct": 3.2453308008863564,
+        "brier": 0.12503022059235516
+      },
+      "lgbm": {
+        "roc_auc": 0.8444837575005173,
+        "roc_auc_ci": [
+          0.8190308538959137,
+          0.8701090898928839
+        ],
+        "pr_auc": 0.6443824000406375,
+        "pr_auc_ci": [
+          0.5845789893008041,
+          0.7026364705928165
+        ],
+        "precision_at_10pct": 0.7521367521367521,
+        "lift_at_10pct": 3.2453308008863564,
+        "brier": 0.12493781920522942
+      },
+      "lgbm_minus_logreg_auc_ci": [
+        -0.009748090280441135,
+        0.002578413640690392
+      ],
+      "base_rate": 0.2317596566523605,
+      "n": 1165,
+      "positives": 270
+    },
+    "gain_importance": {
+      "digital_txn_mean": 0.6369,
+      "digital_usage_ord": 0.1712,
+      "branch_visits_mean": 0.0794,
+      "age": 0.0672,
+      "sustainability_pref_ord": 0.0177,
+      "n_products": 0.0155,
+      "paper_statements_12m": 0.0069,
+      "paper_statements_last_month": 0.0019,
+      "flag_missing_mileage": 0.0014,
+      "flag_missing_pref": 0.0012,
+      "flag_missing_energy": 0.0007,
+      "flag_thin_history": 0.0001,
+      "flag_missing_demographics": 0.0,
+      "flag_conflict_ev_fuel": 0.0
+    },
+    "seconds": 13.2
+  }
+}
