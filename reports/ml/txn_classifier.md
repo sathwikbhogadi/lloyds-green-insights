@@ -179,6 +179,10 @@ its rules were written by someone who already knew these brand names.)
 - The synthetic generator draws merchants from a **closed list**, and train and val customers share it.
   In-distribution accuracy is therefore close to perfect for both methods and says little about real-world
   performance. The meaningful evidence is the two generalisation tests above.
+- **Hybrid (keyword fallback for low-confidence predictions): considered but not built.** On our data every
+  downstream feature and score is identical with the plain model, so we prioritised integration. It would mainly
+  help with brand-new merchants (unseen-merchant accuracy about 0.5 for both the model and the keyword rules),
+  which we report as a limitation.
 - Real bank text is messier (truncation, merchant acquirer codes, foreign merchants). Before production use
   we would need labelled real descriptions and periodic re-labelling; low `category_confidence` rows should
   be routed to the keyword rules or human review.

@@ -45,9 +45,10 @@ Details: [txn_classifier.md](txn_classifier.md)
 - **Honest reading:** the generator draws merchants from a closed list shared by train and val, so 100% in
   distribution is guaranteed and says little. On unseen merchants, the model works when the text carries meaning
   (PETROL, WATER, GAS SUPPLY, INSULATION, MOTOR, RAIL) and fails on bare brand names (ESSO, SCREWFIX, KWIK FIT).
-- **Hybrid (keyword fallback for low-confidence predictions):** planned but **not built yet**, so there are no
-  hybrid numbers. It cannot change downstream results on this data, because predicted categories already give
-  features identical to the true labels.
+- **Hybrid (keyword fallback for low-confidence predictions): considered but not built.** On our data every
+  downstream feature and score is identical with the plain model, so we prioritised integration. It would mainly
+  help with brand-new merchants (unseen-merchant accuracy about 0.5 for both the model and the keyword rules),
+  which we report as a limitation.
 - **Downstream check:** features built from predicted categories are byte-identical to features built from true
   labels, so every propensity result below is unaffected by categoriser errors on this data.
 
@@ -131,26 +132,41 @@ Propensity is not eligibility. The rules gate rules products out first.
 ## 7. Fairness check
 Details: [propensity.md#fairness-check-validation-customers](propensity.md#fairness-check-validation-customers)
 
-We looked at ROC-AUC, mean propensity and observed take-up on val by age band (18-34 / 35-54 / 55+), income
-band and region.
+For each group (age band 18-34 / 35-54 / 55+, income band, region), among eligible val customers, the detailed
+tables give:
+- the number of customers and take-ups;
+- observed take-up with a 95% Wilson interval, and the mean propensity;
+- ROC-AUC with a 95% bootstrap CI.
 
-- **Flagged groups** (AUC more than 0.05 below overall):
-  - GP01: income 100k+, Scotland
-  - GP02: three income bands, South West, Yorkshire and the Humber
-  - GP03: income 100k+ and 35-50k
-  - GP04: East Midlands
+A gap is called **real** only if it holds up against its interval; otherwise we say **too few customers to tell**.
 
-  Lower AUC inside one income band is partly expected, because that grouping removes one of the signals the
-  model ranks on. Groups are small and have no CIs.
-- **Calibration gaps worth human review:**
-  - GP01, East Midlands: predicted 7.2%, observed 13.3%.
-  - GP01, Scotland: predicted 7.8%, observed 4.2%.
-  - GP03, income 100k+: predicted 13.6%, observed 17.9%.
-  - GP04, South West: predicted 22.6%, observed 30.9%.
+- **Calibration** (is the mean propensity outside the observed rate's 95% interval?):
 
-  A systematically miscalibrated group would be over- or under-recommended. These gaps must be reviewed before
-  any real use. Age, income and region are model inputs; the synthetic labels also depend on them, so different
-  take-up rates between groups are expected.
+| product | group | eligible val customers | take-ups | predicted | observed [95% CI] | verdict |
+|---|---|---|---|---|---|---|
+| GP01 | East Midlands | 135 | 18 | 7.2% | 13.3% [8.6%, 20.1%] | real gap (under-predicted) |
+| GP01 | Scotland | 307 | 13 | 7.8% | 4.2% [2.5%, 7.1%] | real gap, just outside (over-predicted) |
+| GP03 | income 100k+ | 196 | 35 | 13.6% | 17.9% [13.1%, 23.8%] | too few customers to tell |
+| GP04 | South West | 110 | 34 | 22.6% | 30.9% [23.0%, 40.1%] | real gap, just outside (under-predicted) |
+| GP04 | Northern Ireland | 28 | 3 | 27.8% | 10.7% [3.7%, 27.2%] | real gap, just outside (over-predicted; very small group) |
+
+- **AUC flags** (group AUC more than 0.05 below overall):
+  - **Hold up** (the group's whole CI is below the overall AUC):
+    - GP01 income 100k+ (0.645) and Scotland (0.660);
+    - GP02 income 100k+ (0.696);
+    - GP04 East Midlands (0.662). This one is only marginal: CI upper bound 0.834 against 0.844 overall, from
+      51 customers.
+  - **Too few customers to tell:** GP02 income 35-50k and 50-75k, South West, Yorkshire and the Humber; GP03
+    income 100k+ and 35-50k.
+
+  Lower AUC inside one income band is partly expected, because the grouping holds constant a signal the model
+  ranks on.
+- **Overall reading:** we computed 92 calibration intervals (23 groups x 4 products). By chance alone, about
+  4.6 would exclude the true value; we found 4, three of them just outside. So the evidence for systematic
+  unfairness is weak. Still, the groups above (especially GP01 East Midlands and Scotland) need human review
+  before real use, because a miscalibrated group would be over- or under-recommended.
+- Age, income and region are model inputs, and the synthetic labels depend on them, so different take-up rates
+  between groups are expected.
 
 ## 8. Limitations
 

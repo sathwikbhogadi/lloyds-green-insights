@@ -283,22 +283,61 @@ MIN_POS_FOR_AUC = 10        # fewer positives -> AUC not reported (too noisy)
 AUC_GAP_FLAG = 0.05         # flag a group whose AUC is this far below the overall AUC
 
 
+def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
+    """95% Wilson score interval for a proportion k/n."""
+    if n == 0:
+        return float("nan"), float("nan")
+    ph = k / n
+    centre = (ph + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * np.sqrt(ph * (1 - ph) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return float(centre - half), float(centre + half)
+
+
+def fast_auc(y: np.ndarray, s: np.ndarray) -> float:
+    """ROC-AUC via the rank-sum formula (ties get average ranks)."""
+    r = pd.Series(s).rank().to_numpy()
+    n1 = y.sum()
+    n0 = len(y) - n1
+    return float((r[y == 1].sum() - n1 * (n1 + 1) / 2) / (n1 * n0))
+
+
 def fairness(val: pd.DataFrame, y: np.ndarray, p: np.ndarray) -> pd.DataFrame:
+    """Per group (age band, income band, region) on val applicable customers:
+    observed take-up with a 95% Wilson interval, mean propensity, and ROC-AUC with a 95% bootstrap CI.
+    calibration: 'real gap' only if mean propensity lies outside the observed take-up's Wilson interval.
+    AUC flag (AUC > 0.05 below overall): 'real' only if the group's AUC CI upper bound is below the overall AUC;
+    otherwise 'too few customers to tell'."""
     age = pd.cut(val["age"], [0, 34.5, 54.5, 200], labels=["18-34", "35-54", "55+"]).astype(object)
     groups = {"age band": age.fillna("missing"),
               "income band": val["income_band_ord"].map(INCOME_NAMES).fillna("missing"),
               "region": val["region"].fillna("missing")}
     overall = roc_auc_score(y, p)
+    rng = np.random.default_rng(C.SEED)
     rows = []
     for dim, g in groups.items():
         g = g.to_numpy()
         for level in sorted(set(g), key=str):
             m = g == level
-            pos = int(y[m].sum())
-            auc = roc_auc_score(y[m], p[m]) if MIN_POS_FOR_AUC <= pos < m.sum() else None
-            rows.append({"dimension": dim, "group": level, "n": int(m.sum()), "take_ups": pos,
-                         "observed_rate": float(y[m].mean()), "mean_propensity": float(p[m].mean()),
-                         "roc_auc": auc, "flag": bool(auc is not None and auc < overall - AUC_GAP_FLAG)})
+            yg, pg = y[m], p[m]
+            n, pos = int(m.sum()), int(yg.sum())
+            lo, hi = wilson(pos, n)
+            mean_p = float(pg.mean())
+            row = {"dimension": dim, "group": level, "n": n, "take_ups": pos, "observed_rate": pos / n,
+                   "observed_lo": lo, "observed_hi": hi, "mean_propensity": mean_p,
+                   "calibration": "real gap" if (mean_p < lo or mean_p > hi) else "within CI",
+                   "roc_auc": None, "auc_lo": None, "auc_hi": None, "auc_flag": ""}
+            if MIN_POS_FOR_AUC <= pos < n:
+                auc = fast_auc(yg, pg)
+                boot = []
+                for _ in range(N_BOOT):
+                    i = rng.integers(0, n, n)
+                    if 0 < yg[i].sum() < n:
+                        boot.append(fast_auc(yg[i], pg[i]))
+                row.update(roc_auc=auc, auc_lo=float(np.percentile(boot, 2.5)),
+                           auc_hi=float(np.percentile(boot, 97.5)))
+                if auc < overall - AUC_GAP_FLAG:
+                    row["auc_flag"] = "real" if row["auc_hi"] < overall else "too few customers to tell"
+            rows.append(row)
     return pd.DataFrame(rows)
 
 
@@ -442,41 +481,43 @@ def write_report(results: dict[str, dict], args):
                   + ", ".join(f"{k} {v_:.0%}" for k, v_ in list(r["gain_importance"].items())[:6]) + ".", ""]
     lines += [
         "## Fairness check (validation customers)", "",
-        "For each product, among validation customers for whom it is applicable: ROC-AUC (only when a group has at "
-        f"least {MIN_POS_FOR_AUC} take-ups), mean calibrated propensity and observed take-up rate, by age band, "
-        f"income band and region. A group is **flagged** when its ROC-AUC is more than {AUC_GAP_FLAG} below the "
-        "product's overall ROC-AUC. Groups are small, so differences of a few points are within noise (no CIs here).",
-        "Age, income and region are model inputs; the synthetic labels also depend on them (e.g. wealth, age and "
-        "digital savviness), so different take-up rates between groups are expected. What matters is that the "
-        "model ranks and calibrates similarly well within each group.",
-        "- **Reading the flags:** a lower ROC-AUC inside one income band (or region) is partly expected, because "
-        "that grouping holds constant one of the signals the model uses to rank customers (restriction of range). "
-        "Flags are therefore prompts to look, not proof of unfairness.",
-        "- **Calibration gaps** (mean propensity vs observed rate) matter more for decisions: a group whose "
-        "propensity is systematically too high or too low is over- or under-recommended. The largest gaps are "
-        "listed per product below the tables and must be reviewed by a human before real use.", "",
+        "For each product, among **eligible** validation customers (product applicable), by age band, income band "
+        "and region:", "",
+        "- **Observed take-up** with a 95% Wilson interval, and the model's **mean propensity**. Calibration is "
+        "called a **real gap** only if the mean propensity lies outside the observed rate's 95% interval; otherwise "
+        "the difference could be chance.",
+        f"- **ROC-AUC** with a 95% bootstrap CI ({N_BOOT} resamples), only for groups with at least "
+        f"{MIN_POS_FOR_AUC} take-ups. A group is flagged when its AUC is more than {AUC_GAP_FLAG} below the "
+        "product's overall AUC; the flag is called **real** only if the group's whole CI lies below the overall "
+        "AUC, otherwise **too few customers to tell**.",
+        "- Lower AUC inside one income band or region is partly expected: the grouping holds constant a signal the "
+        "model uses to rank customers. Age, income and region are model inputs, and the synthetic labels depend on "
+        "them, so different take-up rates between groups are expected.",
+        "- With about 20 groups per product, roughly one interval in 20 will exclude the true value by chance alone, "
+        "so a single 'real gap' is a prompt for human review, not proof.", "",
     ]
     for p, r in results.items():
         fr = pd.DataFrame(r.get("fairness", []))
-        if fr.empty:
+        if fr.empty or "observed_lo" not in fr:
             continue
-        flagged = fr[fr["flag"]]
         lines += [f"### {p}", "",
-                  "| dimension | group | n | take-ups | observed | mean propensity | ROC-AUC |",
-                  "|---|---|---|---|---|---|---|"]
-        lines += [f"| {x.dimension} | {x.group} | {x.n} | {x.take_ups} | {x.observed_rate:.3f} | "
-                  f"{x.mean_propensity:.3f} | "
-                  + ("n/a (few take-ups)" if x.roc_auc is None or pd.isna(x.roc_auc) else
-                     f"{x.roc_auc:.3f}" + (" **flag**" if x.flag else "")) + " |" for x in fr.itertuples()]
-        lines += ["", ("Flagged groups: " + ", ".join(f"{x.dimension} {x.group} (AUC {x.roc_auc:.3f})"
-                                                    for x in flagged.itertuples()) + "."
-                       if len(flagged) else "No group flagged."), ""]
-        big = fr[fr["take_ups"] >= MIN_POS_FOR_AUC].assign(gap=lambda d: d["mean_propensity"] - d["observed_rate"])
-        big = big.reindex(big["gap"].abs().sort_values(ascending=False).index).head(3)
-        lines += ["Largest calibration gaps (groups with at least "
-                  f"{MIN_POS_FOR_AUC} take-ups): " + "; ".join(
-                      f"{x.dimension} {x.group}: predicted {x.mean_propensity:.1%} vs observed {x.observed_rate:.1%}"
-                      for x in big.itertuples()) + ".", ""]
+                  "| dimension | group | eligible val customers | take-ups | observed [95% CI] | mean propensity | "
+                  "calibration | ROC-AUC [95% CI] | AUC flag |", "|---|---|---|---|---|---|---|---|---|"]
+        for x in fr.itertuples():
+            auc = ("n/a (< %d take-ups)" % MIN_POS_FOR_AUC if x.roc_auc is None or pd.isna(x.roc_auc)
+                   else f"{x.roc_auc:.3f} [{x.auc_lo:.3f}, {x.auc_hi:.3f}]")
+            cal = "**real gap**" if x.calibration == "real gap" else "within CI"
+            lines.append(f"| {x.dimension} | {x.group} | {x.n} | {x.take_ups} | {x.observed_rate:.1%} "
+                         f"[{x.observed_lo:.1%}, {x.observed_hi:.1%}] | {x.mean_propensity:.1%} | {cal} | {auc} | "
+                         f"{x.auc_flag} |")
+        gaps = fr[fr["calibration"] == "real gap"]
+        flags = fr[fr["auc_flag"] != ""]
+        lines += ["",
+                  "Calibration gaps that hold up: " + ("; ".join(
+                      f"{x.dimension} {x.group} (predicted {x.mean_propensity:.1%}, observed {x.observed_rate:.1%} "
+                      f"[{x.observed_lo:.1%}, {x.observed_hi:.1%}])" for x in gaps.itertuples()) or "none") + ".",
+                  "AUC flags: " + ("; ".join(f"{x.dimension} {x.group} ({x.roc_auc:.3f}): {x.auc_flag}"
+                                            for x in flags.itertuples()) or "none") + ".", ""]
     lines += [
         "## Why LightGBM stays the main model", "",
         "- On this synthetic data, logistic regression is as good as LightGBM on GP02-GP04 and slightly better on "
