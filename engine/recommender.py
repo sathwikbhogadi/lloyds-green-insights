@@ -73,6 +73,49 @@ CARBON_FN = {"GP01": gp01_ev, "GP02": gp02_green_home,
 # statement's examples, e.g. "Explore EV options", "Go paperless").
 ACTION = dict(pd.read_csv(C.REFERENCE_DIR / "green_products.csv",
                           usecols=["product_id", "customer_action"]).itertuples(index=False))
+# Uncertainty band per product for emissions estimates: each key input (DESNZ factor or team assumption) is
+# moved +/-20% one at a time in engine.sensitivity; the per-input swings are combined as a root-sum-of-squares.
+# Conservative for GP01 (petrol and diesel factors both counted although each customer uses one).
+SENSITIVITY_CSV = C.ROOT / "reports" / "carbon" / "sensitivity.csv"
+
+
+def _range_pct() -> dict[str, float]:
+    try:
+        s = pd.read_csv(SENSITIVITY_CSV)
+    except FileNotFoundError:
+        return {}
+    out = {}
+    for pid in ("GP01", "GP02", "GP03", "GP04"):
+        col = f"pct_{pid}"
+        if col in s:
+            swing = s.dropna(subset=[col]).groupby("variable")[col].apply(lambda x: x.abs().max())
+            out[pid] = float((swing ** 2).sum() ** 0.5) / 100
+    return out
+
+
+RANGE_PCT = _range_pct()
+
+
+def with_range(pid: str, impact: list[ImpactEstimate]) -> list[ImpactEstimate]:
+    """Attach a low-high band to each OK emissions estimate (value itself unchanged)."""
+    pct = RANGE_PCT.get(pid)
+    if not pct:
+        return impact
+    out = []
+    for e in impact:
+        if e.metric == "emissions_kg_co2e" and e.status == "OK" and e.value is not None:
+            lo, hi = e.value * (1 - pct), e.value * (1 + pct)
+            e = e.model_copy(update={
+                "inputs": {**e.inputs, "uncertainty_range": {
+                    "low": round(lo, 1), "high": round(hi, 1), "plus_minus_pct": round(pct * 100, 1),
+                    "method": "each key input +/-20% (engine.sensitivity), combined as root-sum-of-squares"}},
+                "assumptions": [*e.assumptions,
+                                f"Uncertainty: about +/-{pct * 100:.0f}% ({lo:,.0f} to {hi:,.0f} kg CO2e per year) "
+                                "when each key factor and assumption varies by +/-20%."]})
+        out.append(e)
+    return out
+
+
 # Data-quality codes that are relevant to each product's opportunity. Mirrors the confidence penalties in
 # models/confidence.py (PENALTIES), so the codes shown with an offer are the ones that lowered its confidence.
 # Every flag still appears in the customer-level customer_data_quality_codes.
@@ -236,7 +279,7 @@ def recommend_one(facts: dict[str, Any],
             impact = _na_impact(pid, "ruled out: " + ", ".join(v.rule_out_codes))
             score_dq: list[str] = []
         else:
-            impact = CARBON_FN[pid](facts, factors)
+            impact = with_range(pid, CARBON_FN[pid](facts, factors))
             if score is None:
                 status = Status.INSUFFICIENT_DATA
                 propensity = confidence = None

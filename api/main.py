@@ -257,6 +257,7 @@ def business_summary(split: Optional[str] = Query(None, pattern="^(train|val|tes
     products, totals = {}, {"emissions_kg_co2e": {"expected": 0.0, "max_potential": 0.0},
                             "paper_sheets": {"expected": 0.0, "max_potential": 0.0},
                             "digital_adoption_accounts": {"expected": 0.0, "max_potential": 0.0}}
+    from engine.recommender import RANGE_PCT
     for pid, g in df.groupby("product_id"):
         rec = g[g["status"] == "RECOMMENDED"]
         block = {
@@ -274,7 +275,9 @@ def business_summary(split: Optional[str] = Query(None, pattern="^(train|val|tes
             "expected_take_ups": _clean(round(float(rec["propensity"].sum()), 1)) if len(rec) else 0.0,
             "validation_precision": _threshold_stat(pid, "val_precision"),
             "validation_recall": _threshold_stat(pid, "val_recall"),
-            "impact": {"emissions_kg_co2e_per_year": _impact_block(rec, "emissions_kg_co2e", "emissions_status")},
+            "impact": {"emissions_kg_co2e_per_year": {
+                **_impact_block(rec, "emissions_kg_co2e", "emissions_status"),
+                "uncertainty_plus_minus_pct": round(RANGE_PCT[pid] * 100, 1) if pid in RANGE_PCT else None}},
         }
         if pid in ENERGY_MEANING:
             block["impact"]["energy_kwh_per_year"] = {**_impact_block(rec, "energy_kwh", "energy_status"),
@@ -290,6 +293,10 @@ def business_summary(split: Optional[str] = Query(None, pattern="^(train|val|tes
                     totals[key][k] += block["impact"][src][k]
         for k in ("expected", "max_potential"):
             totals["emissions_kg_co2e"][k] += block["impact"]["emissions_kg_co2e_per_year"][k]
+        e_pct = RANGE_PCT.get(pid, 0.0)
+        exp_e = block["impact"]["emissions_kg_co2e_per_year"]["expected"]
+        totals["emissions_kg_co2e"]["expected_low"] = totals["emissions_kg_co2e"].get("expected_low", 0.0) + exp_e * (1 - e_pct)
+        totals["emissions_kg_co2e"]["expected_high"] = totals["emissions_kg_co2e"].get("expected_high", 0.0) + exp_e * (1 + e_pct)
         products[pid] = block
     totals = {k: {kk: round(vv, 1) for kk, vv in v.items()} for k, v in totals.items()}
     totals["energy_kwh"] = "not summed across products: the meaning differs (see each product)"

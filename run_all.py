@@ -34,6 +34,7 @@ def steps(quick: bool, skip_data: bool) -> list[tuple[str, list[str]]]:
         ("Reason-code percentiles", ["-m", "models.reason_codes_ml"]),
         ("Score all customers", ["-m", "models.predict", "--all"]),
         ("Recommendation thresholds", ["-m", "models.thresholds"]),
+        ("Carbon sensitivity (+/-20% per input)", ["-m", "engine.sensitivity"]),
         ("Rules gate + carbon engine -> results.db", ["-m", "engine.recommender"]),
     ]
 
