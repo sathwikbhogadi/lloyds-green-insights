@@ -19,6 +19,7 @@ Endpoints
                                                 and status, expected + maximum-potential impact, reported
                                                 separately for CO2e, energy, paper and digital adoption
   GET /business/segments?product=GP01&by=region top segments (region / age_band / income_band) for a product
+  GET /business/contacts?product=GP01&sort=propensity   ranked contact list of RECOMMENDED customers
 
 Business endpoints read artifacts/results.db (python -m engine.recommender, P3).
 
@@ -101,6 +102,16 @@ def _clean(v):
     if v is None or (isinstance(v, float) and v != v):
         return None
     return v.item() if hasattr(v, "item") else v
+
+
+def _threshold_stat(product_id: str, key: str):
+    """Validation precision/recall at the recommendation threshold (artifacts/thresholds.json), if available."""
+    import json
+    path = C.ROOT / "artifacts" / "thresholds.json"
+    try:
+        return _cached_file(path, lambda pth: json.loads(pth.read_text()))["products"][product_id][key]
+    except (HTTPException, KeyError):
+        return None
 
 
 def _opportunities() -> pd.DataFrame:
@@ -258,6 +269,11 @@ def business_summary(split: Optional[str] = Query(None, pattern="^(train|val|tes
             "recommended_mean_propensity": _clean(round(rec["propensity"].mean(), 4)) if len(rec) else None,
             "recommended_mean_confidence": _clean(round(rec["confidence"].mean(), 4)) if len(rec) else None,
             "needs_human_review": int(g["needs_human_review"].sum()),
+            # Expected take-ups in the outcome window among RECOMMENDED customers = sum of calibrated propensity
+            # (a model estimate, not a promise), next to the precision/recall the threshold achieved on validation.
+            "expected_take_ups": _clean(round(float(rec["propensity"].sum()), 1)) if len(rec) else 0.0,
+            "validation_precision": _threshold_stat(pid, "val_precision"),
+            "validation_recall": _threshold_stat(pid, "val_recall"),
             "impact": {"emissions_kg_co2e_per_year": _impact_block(rec, "emissions_kg_co2e", "emissions_status")},
         }
         if pid in ENERGY_MEANING:
@@ -285,6 +301,28 @@ def business_summary(split: Optional[str] = Query(None, pattern="^(train|val|tes
         "products": products, "impact_totals_per_year": totals, "impact_label": IMPACT_LABEL,
         "source": "artifacts/results.db (engine.recommender, P3)",
     }
+
+
+@app.get("/business/contacts")
+def business_contacts(product: str = Query(..., pattern="^GP0[1-4]$"),
+                      sort: str = Query("propensity", pattern="^(propensity|impact)$"),
+                      split: Optional[str] = Query(None, pattern="^(train|val|test)$"),
+                      limit: int = Query(20, ge=1, le=500)) -> dict[str, Any]:
+    """Who to contact first: RECOMMENDED customers for one product (never ruled-out or review-flagged ones),
+    ranked by likelihood of take-up or by expected kg CO2e avoided per year."""
+    df = _opportunities()
+    rec = df[(df["product_id"] == product) & (df["status"] == "RECOMMENDED") & (df["needs_human_review"] == 0)]
+    if split:
+        rec = rec[rec["split"] == split]
+    rec = rec.assign(expected_kg_co2e_per_year=(rec["propensity"] * rec["emissions_kg_co2e"]).round(1))
+    key = "propensity" if sort == "propensity" else "expected_kg_co2e_per_year"
+    rec = rec.sort_values([key, "customer_id"], ascending=[False, True], na_position="last").head(limit)
+    rows = [{"customer_id": r.customer_id, "region": r.region, "propensity": _clean(round(r.propensity, 4)),
+             "confidence": _clean(round(r.confidence, 4)),
+             "expected_kg_co2e_per_year": _clean(r.expected_kg_co2e_per_year)} for r in rec.itertuples()]
+    return {"product": product, "sort": sort, "split": split or "all", "count": len(rows), "contacts": rows,
+            "note": "Ranked suggestions for outreach, not eligibility decisions; eligibility is decided by the "
+                    "bank's product criteria and approval process.", "impact_label": IMPACT_LABEL}
 
 
 @app.get("/business/segments")
