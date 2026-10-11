@@ -338,14 +338,30 @@ def business_customers(product: str = Query(..., pattern="^GP0[1-4]$"),
             "customers": [{k: _clean(row[k]) for k in fields} for _, row in ranked.iterrows()]}
 
 
+def _business_product_rows(product: str) -> pd.DataFrame:
+    """Use the same business filters for core and separately reported optional schemes."""
+    core = _opportunities()
+    if product not in C.OPTIONAL_PRODUCTS:
+        return core[core["product_id"] == product].copy()
+    import json
+    rows = _optional()
+    rows = rows[rows["product_id"] == product].copy()
+    details = core[["customer_id", "region", "age", "income_band_ord"]].drop_duplicates("customer_id")
+    rows = rows.merge(details, on="customer_id", how="left", validate="one_to_one")
+    rows["needs_human_review"] = rows["result_json"].map(
+        lambda raw: int(json.loads(raw).get("needs_human_review", False)))
+    rows.loc[rows["emissions_status"] != "OK", "emissions_kg_co2e"] = float("nan")
+    return rows
+
+
 @app.get("/business/contacts")
-def business_contacts(product: str = Query(..., pattern="^GP0[1-4]$"),
+def business_contacts(product: str = Query(..., pattern="^GP0[1-6]$"),
                       sort: str = Query("propensity", pattern="^(propensity|impact)$"),
                       split: Optional[str] = Query(None, pattern="^(train|val|test)$"),
                       limit: int = Query(20, ge=1, le=500)) -> dict[str, Any]:
     """Who to contact first: RECOMMENDED customers for one product (never ruled-out or review-flagged ones),
     ranked by likelihood of take-up or by expected kg CO2e avoided per year."""
-    df = _opportunities()
+    df = _business_product_rows(product)
     rec = df[(df["product_id"] == product) & (df["status"] == "RECOMMENDED") & (df["needs_human_review"] == 0)]
     if split:
         rec = rec[rec["split"] == split]
@@ -361,11 +377,11 @@ def business_contacts(product: str = Query(..., pattern="^GP0[1-4]$"),
 
 
 @app.get("/business/segments")
-def business_segments(product: str = Query(..., pattern="^GP0[1-4]$"),
+def business_segments(product: str = Query(..., pattern="^GP0[1-6]$"),
                       by: str = Query("region", pattern="^(region|age_band|income_band)$"),
                       split: Optional[str] = Query(None, pattern="^(train|val|test)$"),
                       top: int = Query(10, ge=1, le=50)) -> dict[str, Any]:
-    df = _opportunities()
+    df = _business_product_rows(product)
     df = df[(df["product_id"] == product) & (df["status"] != "RULED_OUT")]
     if split:
         df = df[df["split"] == split]
@@ -383,8 +399,8 @@ def business_segments(product: str = Query(..., pattern="^GP0[1-4]$"),
         rows.append({"segment": seg, "eligible": int(len(g)), "recommended": n_rec,
                      "recommended_share": round(n_rec / len(g), 4),
                      "mean_propensity": _clean(round(g["propensity"].mean(), 4)),
-                     "expected_kg_co2e_per_year": round(float(g["expected_kg"].sum()), 1)})
-    rows.sort(key=lambda r: (r["expected_kg_co2e_per_year"], r["recommended"]), reverse=True)
+                     "expected_kg_co2e_per_year": _clean(round(float(g["expected_kg"].sum(min_count=1)), 1))})
+    rows.sort(key=lambda r: ((r["expected_kg_co2e_per_year"] if r["expected_kg_co2e_per_year"] is not None else -float("inf")), r["recommended"]), reverse=True)
     return {"product": product, "by": by, "split": split or "all", "segments_total": len(rows),
             "top_segments": rows[:top], "ranking": "by expected kg CO2e per year among RECOMMENDED customers",
             "impact_label": IMPACT_LABEL, "source": "artifacts/results.db (engine.recommender, P3)"}

@@ -33,15 +33,12 @@ import pandas as pd
 
 import config as C
 from contracts.schema import Evidence, ImpactEstimate, Opportunity, OpportunityResult, Status
-from models import confidence as K
-from models import propensity as P
-from models import thresholds as T
 
-FEATURES_OPT = P.ARTIFACTS / "features_optional.csv"
-RESULTS_CSV = P.ARTIFACTS / "optional_results.csv"
-THRESHOLDS_JSON = P.ARTIFACTS / "optional_thresholds.json"
-METRICS_JSON = P.REPORT_DIR / "optional_metrics.json"
-REPORT_MD = P.REPORT_DIR / "optional_products.md"
+FEATURES_OPT = (C.ROOT / "artifacts") / "features_optional.csv"
+RESULTS_CSV = (C.ROOT / "artifacts") / "optional_results.csv"
+THRESHOLDS_JSON = (C.ROOT / "artifacts") / "optional_thresholds.json"
+METRICS_JSON = (C.ROOT / "reports" / "ml") / "optional_metrics.json"
+REPORT_MD = (C.ROOT / "reports" / "ml") / "optional_products.md"
 CONFIDENCE_MIN = 0.6
 MODEL_VERSION = "v1"
 PERIOD = (C.HISTORY_START, C.CUTOFF_DATE)
@@ -75,7 +72,7 @@ BIKE = r"LIME\*RIDE|SANTANDER CYCLES"
 # =============================================================================
 # Features (extra columns on top of the core feature table; core table is never modified)
 # =============================================================================
-def build_features(data: Path = C.GENERATED_DIR, core_csv: Path = P.ARTIFACTS / "features.csv") -> pd.DataFrame:
+def build_features(data: Path = C.GENERATED_DIR, core_csv: Path = (C.ROOT / "artifacts") / "features.csv") -> pd.DataFrame:
     f = pd.read_csv(core_csv)
     ids = pd.Index(f["customer_id"])
     cutoff = pd.Timestamp(C.CUTOFF_DATE)
@@ -121,6 +118,7 @@ def load(feats: pd.DataFrame, data: Path, pid: str) -> pd.DataFrame:
 # Training
 # =============================================================================
 def train_product(pid: str, feats: pd.DataFrame, data: Path) -> dict:
+    from models import confidence as K, propensity as P, thresholds as T
     t0 = time.time()
     cols = FEATURES[pid]
     assert not (set(cols) & P.FORBIDDEN)
@@ -359,11 +357,12 @@ def write_report(results: dict, scored: pd.DataFrame):
            f"{int(gp06['emissions_kg_co2e'].notna().sum()):,} of {len(gp06):,}.",
            "- **Rule-out**: GP06 needs a visible green purpose (home-improvement spending or shared-bike trips); "
            "otherwise RULED_OUT with `NO_ELIGIBLE_USE_CASE`. GP05 has no data rule-out.", ""]
-    P.REPORT_DIR.mkdir(parents=True, exist_ok=True)
+    (C.ROOT / "reports" / "ml").mkdir(parents=True, exist_ok=True)
     REPORT_MD.write_text("\n".join(md), encoding="utf-8")
 
 
 def main():
+    from models import thresholds as T
     from engine.factors import Factors
     t0 = time.time()
     data = C.GENERATED_DIR

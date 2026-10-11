@@ -1,84 +1,102 @@
-# Green Insights
-
-Setup and run instructions. All data is synthetic and generated locally by the code; there are no external
-datasets or model weights to download. Overview and documentation: [docs/overview.md](docs/overview.md).
+# Lloyds Green Insights — setup and run
 
 ## Requirements
-- **Python 3.11** and **Node.js 20.19+ or 22.12+**
-- About 2 GB of free RAM and 1 GB of disk for the full build
-- Optional: a Google Gemini API key for AI-written explanations (without it, fact-checked template wording is used)
 
-The examples use Windows PowerShell; on macOS/Linux use `source .venv/bin/activate`, `python` and `npm`.
+- Python 3.11.
+- Node.js 22.12+ and npm.
+- Approximately 2 GB free RAM and 1 GB disk space for the full local build.
 
-## 1. Install
+Commands below use Windows PowerShell. On macOS/Linux, use the corresponding virtual environment paths and npm instead of npm.cmd.
+
+## Install
+
 ```powershell
 git clone https://github.com/IIIT-ECell/megathon26-cute-pineapples.git
 cd megathon26-cute-pineapples
 py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1          # if blocked, use .\.venv\Scripts\python.exe instead of python below
-python -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 npm.cmd --prefix frontend ci
 ```
 
-## 2. Build the data and models (one command, about 7 minutes)
-```powershell
-python run_all.py            # 20,000 customers: data, categoriser, features, Customer 360, models, scores, carbon results
-python run_all.py --quick    # 2,000-customer smoke test (about 1 minute); numbers differ from the reports
-```
-Options: `--skip-data` (reuse existing data), `--tests` (run the test suite at the end). Outputs go to
-`data/generated/` and `artifacts/` (both excluded from Git). The same seed (42) gives the same results on every machine.
+## Datasets and model weights
 
-## 3. Optional: Gemini explanations
+No externally hosted datasets or model weights are required. Generate local files with:
+
 ```powershell
-Copy-Item .env.example .env
-```
-Then edit `.env` (it is ignored by Git; the key stays on the backend):
-```dotenv
-GEMINI_API_KEY=your_key_here
-GEMINI_MODEL=gemini-3.8-flash
+.\.venv\Scripts\python.exe run_all.py
 ```
 
-## 4. Run
-Terminal 1, the API:
+Use run_all.py --quick for a smaller local build, or run_all.py --skip-data to reuse an existing dataset. Generated files are written to data/generated/ and artifacts/.
+
+If matching saved optional scores and their manifest exist under artifacts/optional/ but artifacts/optional_results.csv is missing, run:
+
 ```powershell
-python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
-```
-Terminal 2, the web app:
-```powershell
-npm.cmd --prefix frontend start
+.\.venv\Scripts\python.exe -m scripts.restore_optional_results
 ```
 
-| Open | URL |
+## Optional API key
+
+Create .env only if it does not already exist:
+
+```powershell
+if (-not (Test-Path -LiteralPath .env)) { Copy-Item .env.example .env }
+```
+
+Set GEMINI_API_KEY locally if required. Without a key, the app runs with template explanations. Keep .env out of Git; never place API keys in frontend variables.
+
+## Run
+
+Start the API in one terminal from the repository root:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn api.main:app --host 127.0.0.1 --port 8000
+```
+
+Wait for Application startup complete, then start the frontend in another terminal:
+
+```powershell
+npm.cmd --prefix frontend run build -- --configLoader runner
+npm.cmd --prefix frontend run preview -- --host 127.0.0.1 --port 5173 --strictPort --configLoader runner
+```
+
+| Page | Local URL |
 | --- | --- |
-| Customer experience | http://127.0.0.1:5173/customer (demo profiles: `?customer=C23268`, `C10241`, `C10002`, `C10027`) |
-| Bank workspace | http://127.0.0.1:5173/business |
-| Interactive API docs | http://127.0.0.1:8000/docs |
+| Customer | http://127.0.0.1:5173/customer |
+| Business | http://127.0.0.1:5173/business |
+| API health | http://127.0.0.1:8000/health |
+| API documentation | http://127.0.0.1:8000/docs |
 
-For hot reload during development use `npm.cmd --prefix frontend run dev`. If the API runs elsewhere, set
-`$env:GREEN_API_URL="http://host:8000"` before starting the frontend.
+For demo profiles, append ?customer=C23268 or ?customer=C10241 to the customer URL. Stop each server with Ctrl+C. Preview is intended for local use.
 
-## 5. Checks
+For hot reload:
+
 ```powershell
-python -m pytest tests -q
-npm.cmd --prefix frontend run build
-npm.cmd --prefix frontend test
-python scripts/verify_results.py
-python scripts/verify_scenarios.py
+npm.cmd --prefix frontend run dev -- --configLoader runner
 ```
-Tests do not need a Gemini key. Some need the built artifacts from step 2.
 
-## Optional products (GP05 Green Investments, GP06 Green Loans)
-Built by `run_all.py` as a separate last step (`python -m models.optional`, about 1 minute); the four required
-products' results are unchanged. API: `GET /customers/{id}/optional`, `GET /business/optional`.
-Method and results: [reports/ml/optional_products.md](reports/ml/optional_products.md).
+If the API uses another address, set GREEN_API_URL in the terminal launching Vite. For a separately hosted frontend, set VITE_API_URL before building.
 
-## Test-set predictions
-Produced once: `python -m models.predict --test-predictions` -> `predictions/test_predictions.csv`.
+## Run checks
 
-## Troubleshooting
-- **Windows blocks `uvicorn.exe` or other launchers** ("Application Control policy"): use the `python -m ...` commands exactly as shown.
-- **Port already in use**: stop the other server (Ctrl+C) or use another port (`--port 8001`).
-- **API says "not ready"**: run `python run_all.py` first.
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests -q
+npm.cmd --prefix frontend test
+.\.venv\Scripts\python.exe scripts/verify_results.py
+.\.venv\Scripts\python.exe scripts/verify_scenarios.py
+```
 
-## Licence
-MIT, see [LICENSE](LICENSE).
+With the API, frontend and an isolated Chrome DevTools instance on port 9225 running:
+
+```powershell
+cd frontend
+node tests/browser-check.mjs
+node tests/redesign-check.mjs
+```
+
+## Startup troubleshooting
+
+- HTTP 500 with a Vite proxy connection error: start the API and wait for startup to finish.
+- HTTP 503: build missing local files, or restore matching optional scores using the command above.
+- Vite configuration scan or file-watcher errors: use the build and preview commands above; close unused browser profiles inside frontend/ before development mode.
+- Windows blocks a Python extension DLL: use an approved Python environment with the required packages. Do not disable application-control policy.
+- Port already in use: use the existing server, or stop it before starting another on that port.

@@ -6,8 +6,7 @@ export const products: Record<string,ProductInfo> = {
   GP03:{name:'Solar Finance',icon:'sun',headline:'Explore the potential of solar'},
   GP04:{name:'Paperless Banking',icon:'paper',headline:'A simpler way to bank'},
 };
-// Optional products: shown to customers alongside the four above, but kept out of `products` so bank-side
-// pickers (shortlist, segments) only list GP01-GP04.
+// Optional schemes are available in customer cards and business pickers; portfolio totals remain separate.
 export const optionalProducts: Record<string,ProductInfo> = {
   GP05:{name:'Green Investments',icon:'sprout',headline:'Green investments could suit your savings goals'},
   GP06:{name:'Green Loans',icon:'coins',headline:'A green loan could help fund your next green project'},
