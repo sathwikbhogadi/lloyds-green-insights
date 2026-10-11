@@ -16,7 +16,7 @@ Green Insights turns customer banking, travel and home information into explaina
 | Demo profile switcher | Region, age, income and dataset-split analysis |
 | Responsive layout and accessible dialogs | Customer lookup and data-quality visibility |
 
-### Four ways to go greener
+### Six ways to go greener
 
 | Scheme | Opportunity |
 | --- | --- |
@@ -24,6 +24,11 @@ Green Insights turns customer banking, travel and home information into explaina
 | GP02 / Green Home Loan | Explore home energy improvements |
 | GP03 / Solar Finance | Explore generating electricity at home |
 | GP04 / Paperless Banking | Explore switching to digital statements |
+| GP05 / Green Investments *(optional)* | Explore sustainable investment funds |
+| GP06 / Green Loans *(optional)* | Explore borrowing for a green purpose |
+
+GP05 and GP06 are built separately (`models/optional.py`) and reported apart from the GP01-GP04 totals. GP05 never
+gets a CO2e figure (it depends on fund holdings we do not have); GP06 gets one only for home energy upgrades.
 
 <details>
 <summary><strong>See the bank workspace</strong></summary>
@@ -72,7 +77,7 @@ data/generate_synthetic.py
 reports/           ML evaluation and impact methodology
 tests/             Python regression and integration tests
 scripts/           Results and scenario diagnostics
-docs/              Dashboard screenshots
+docs/              Overview and interface screenshots
 deliverables/      Submitted deliverables (PDF)
 ```
 
@@ -89,6 +94,7 @@ deliverables/      Submitted deliverables (PDF)
 | digital_usage.csv | monthly statements (digital vs paper), app transactions, branch visits |
 | labels_transaction_category.csv | ground-truth category per transaction (FR2 labels) |
 | labels_takeup.csv | take-up in the 6 months after cutoff, per customer x GP01-GP04, with `applicable` and the rule-out reason |
+| labels_takeup_optional.csv | the same for the optional products GP05 / GP06 (own random stream, so GP01-GP04 data is unchanged) |
 | splits.csv | customer-level train / val / test (70/15/15) |
 | scenario_catalog.csv | customers matching each judge scenario (missing data, conflicts, ruled-out products, thin files) |
 | _private/ | hidden traits and true propensities - **audit only, never a feature** |
@@ -96,8 +102,9 @@ deliverables/      Submitted deliverables (PDF)
 ### Leakage and data rules applied throughout
 1. Features use only data on or before `config.CUTOFF_DATE`.
 2. Split by `splits.csv`. Never re-split.
-3. Fit scalers/encoders/thresholds on **train** only.
-4. Never read `data/generated/_private/` outside the label-audit notebook.
+3. Fit models, scalers, encoders, calibration and reason-code percentiles on **train** only; choose recommendation
+   thresholds on **validation** only. The **test** split is never used for fitting or tuning.
+4. Never read `data/generated/_private/` in model, engine, API or LLM code (it is for auditing labels only).
 5. Every output goes through `contracts/schema.py`. Codes come only from `contracts/reason_codes.py`.
 6. Category boundaries: `data/reference/category_boundaries.md`.
 7. Emissions factors and assumptions: `data/reference/*.csv`. Rows with `verified=FALSE` must be checked against the official source before submission.
