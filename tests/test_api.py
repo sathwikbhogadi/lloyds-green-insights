@@ -124,3 +124,21 @@ def test_customer_ids_are_case_insensitive(client):
     assert body["customer_id"] == "C10001"
     if HAS_C360:
         assert client.get("/customers/c10001/profile").status_code == 200
+
+
+@pytest.mark.skipif(not HAS_DB, reason="needs artifacts/results.db (python -m engine.recommender)")
+def test_business_outcomes_and_contacts(client):
+    s = client.get("/business/summary").json()
+    for pid, b in s["products"].items():
+        assert 0 <= b["expected_take_ups"] <= b["recommended"], pid
+    c = client.get("/business/contacts", params={"product": "GP01", "limit": 10}).json()
+    props = [r["propensity"] for r in c["contacts"]]
+    assert len(props) == 10 and props == sorted(props, reverse=True)
+    imp = client.get("/business/contacts", params={"product": "GP03", "sort": "impact", "limit": 5}).json()
+    vals = [r["expected_kg_co2e_per_year"] for r in imp["contacts"]]
+    assert vals == sorted(vals, reverse=True)
+    # never contact review-flagged customers
+    review = {r["customer_id"] for r in client.get("/scenarios/CONFLICT_EV_WITH_FUEL_SPEND", params={"limit": 200}).json()["customers"]}
+    allc = client.get("/business/contacts", params={"product": "GP01", "limit": 500}).json()["contacts"]
+    assert not review & {r["customer_id"] for r in allc}
+    assert client.get("/business/contacts", params={"product": "GP09"}).status_code == 422

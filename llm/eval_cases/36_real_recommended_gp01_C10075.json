@@ -1,0 +1,594 @@
+{
+  "_description": "Real recommendation for C10075 (scenario RECOMMENDED_GP01, validation split); expected behaviour derived from status rules",
+  "recommendation": {
+    "customer_id": "C10075",
+    "data_cutoff": "2026-03-31",
+    "data_timestamps": {
+      "transactions": "2026-03-31",
+      "energy_usage": "2026-03-01",
+      "digital_usage": "2026-03-01",
+      "products": "2026-03-30",
+      "customers": "2026-03-31",
+      "vehicles": "2026-03-31"
+    },
+    "generated_at": "2026-10-11T00:00:00",
+    "opportunities": [
+      {
+        "opportunity": "EV_FINANCE",
+        "product_id": "GP01",
+        "status": "RECOMMENDED",
+        "propensity": 0.287572,
+        "confidence": 0.8234,
+        "reason_codes": [
+          "HIGH_FUEL_SPEND",
+          "SUSTAINABILITY_PREFERENCE",
+          "HIGH_ANNUAL_MILEAGE"
+        ],
+        "rule_out_codes": [],
+        "data_quality_codes": [],
+        "evidence": [
+          {
+            "code": "HIGH_FUEL_SPEND",
+            "feature": "spend_fuel_12m",
+            "value": 1537.82,
+            "unit": "GBP/year",
+            "comparison": "top 14% of customers",
+            "source_table": "transactions",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          },
+          {
+            "code": "SUSTAINABILITY_PREFERENCE",
+            "feature": "sustainability_preference",
+            "value": "high",
+            "unit": null,
+            "comparison": null,
+            "source_table": "customers",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          },
+          {
+            "code": "HIGH_ANNUAL_MILEAGE",
+            "feature": "annual_mileage",
+            "value": 12720.0,
+            "unit": "miles/year",
+            "comparison": "top 17% of customers",
+            "source_table": "vehicles",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          }
+        ],
+        "impact": [
+          {
+            "metric": "emissions_kg_co2e",
+            "value": 2250.1396343999995,
+            "unit": "kg CO2e",
+            "horizon": "per year",
+            "status": "OK",
+            "formula": "(12720 miles \u00d7 0.086 L/mile \u00d7 2.58354 kg CO2e/L) \u2212 (12720 miles \u00d7 0.286 kWh/mile \u00d7 1.1 \u00d7 (0.13096 + 0.01299) kg CO2e/kWh)",
+            "inputs": {
+              "annual_mileage": 12720.0,
+              "fuel_type": "diesel",
+              "litres_per_mile": 0.086,
+              "fuel_factor": 2.58354,
+              "fuel_factor_name": "diesel_average_biofuel_blend",
+              "ev_kwh_per_mile": 0.286,
+              "charging_loss_factor": 1.1,
+              "grid_generation_factor": 0.13096,
+              "grid_td_factor": 0.01299,
+              "baseline_kg": 2826.1860767999997,
+              "project_kg": 576.0464423999999
+            },
+            "factors": [
+              {
+                "activity": "diesel_average_biofuel_blend",
+                "value": 2.58354,
+                "unit": "litre",
+                "source": "UK Government GHG Conversion Factors for Company Reporting (DESNZ, 2026), sheet 'Fuels' > Liquid fuels > Diesel (average biofuel blend), per litre, kg CO2e"
+              },
+              {
+                "activity": "uk_grid_electricity_generation",
+                "value": 0.13096,
+                "unit": "kWh",
+                "source": "UK Government GHG Conversion Factors for Company Reporting (DESNZ, 2026), sheet 'UK electricity' > Electricity: UK, 2026, per kWh, kg CO2e"
+              },
+              {
+                "activity": "uk_grid_electricity_td_losses",
+                "value": 0.01299,
+                "unit": "kWh",
+                "source": "UK Government GHG Conversion Factors for Company Reporting (DESNZ, 2026), sheet 'Transmission and distribution' > T&D- UK electricity, 2026, per kWh, kg CO2e"
+              },
+              {
+                "activity": "ev_kwh_per_mile",
+                "value": 0.286,
+                "unit": "kWh/mile",
+                "source": "Typical UK EV 3.5 mi/kWh (1/3.5 = 0.286 kWh/mi). Source: EVGuide.uk 2026, Silverstone Leasing 2026, allcarleasing.co.uk 2026 \u2014 UK real-world average 3.5 mi/kWh"
+              },
+              {
+                "activity": "ev_charging_loss_factor",
+                "value": 1.1,
+                "unit": "multiplier",
+                "source": "10% charging losses (grid-to-battery). Source: US DOE fueleconomy.gov 2026 'Where the Energy Goes: Electric Cars' \u2014 combined city/highway charging losses 10%"
+              },
+              {
+                "activity": "diesel_litres_per_mile",
+                "value": 0.086,
+                "unit": "litre/mile",
+                "source": "DESNZ 2026: average diesel car 53 mpg (4.546/53 = 0.086 L/mi). Source: UK Government GHG Conversion Factors 2026, 'Fuels' sheet"
+              }
+            ],
+            "assumptions": [
+              "litres_per_mile = 0.086 for diesel (team assumption, carbon_assumptions.csv).",
+              "Hybrid vehicles use the petrol factor: a regular hybrid burns petrol; the difference is captured by hybrid_litres_per_mile. Plug-in hybrids (PHEVs), which also charge from the grid, are not modelled.",
+              "EV charging uses ev_kwh_per_mile=0.286 and charging_loss=1.1 (team assumptions).",
+              "Grid factor = generation + transmission & distribution losses (DESNZ 2026; solar/EV electricity displaces delivered grid electricity)."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "energy_kwh",
+            "value": 4001.712,
+            "unit": "kWh",
+            "horizon": "per year",
+            "status": "OK",
+            "formula": "12720 miles \u00d7 0.286 kWh/mile \u00d7 1.1 charging loss",
+            "inputs": {
+              "annual_mileage": 12720.0,
+              "ev_kwh_per_mile": 0.286,
+              "charging_loss_factor": 1.1,
+              "charging_kwh": 4001.712
+            },
+            "factors": [
+              {
+                "activity": "ev_kwh_per_mile",
+                "value": 0.286,
+                "unit": "kWh/mile",
+                "source": "Typical UK EV 3.5 mi/kWh (1/3.5 = 0.286 kWh/mi). Source: EVGuide.uk 2026, Silverstone Leasing 2026, allcarleasing.co.uk 2026 \u2014 UK real-world average 3.5 mi/kWh"
+              },
+              {
+                "activity": "ev_charging_loss_factor",
+                "value": 1.1,
+                "unit": "multiplier",
+                "source": "10% charging losses (grid-to-battery). Source: US DOE fueleconomy.gov 2026 'Where the Energy Goes: Electric Cars' \u2014 combined city/highway charging losses 10%"
+              }
+            ],
+            "assumptions": [
+              "Extra electricity used for EV charging \u2014 a trade-off shown honestly, NOT a saving.",
+              "Baseline petrol/diesel energy is not reported here; the emissions estimate carries the comparison."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          }
+        ],
+        "action": "Explore EV options",
+        "model_version": "gp01-lgbm-v1",
+        "needs_human_review": false
+      },
+      {
+        "opportunity": "GREEN_HOME",
+        "product_id": "GP02",
+        "status": "NOT_RECOMMENDED",
+        "propensity": 0.025841,
+        "confidence": 0.9513,
+        "reason_codes": [
+          "SUSTAINABILITY_PREFERENCE",
+          "HIGH_ELECTRICITY_USE",
+          "EXISTING_MORTGAGE"
+        ],
+        "rule_out_codes": [],
+        "data_quality_codes": [],
+        "evidence": [
+          {
+            "code": "SUSTAINABILITY_PREFERENCE",
+            "feature": "sustainability_preference",
+            "value": "high",
+            "unit": null,
+            "comparison": null,
+            "source_table": "customers",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          },
+          {
+            "code": "HIGH_ELECTRICITY_USE",
+            "feature": "elec_kwh_12m",
+            "value": 16194.7,
+            "unit": "kWh/year",
+            "comparison": "top 1% of customers",
+            "source_table": "energy_usage",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          },
+          {
+            "code": "EXISTING_MORTGAGE",
+            "feature": "has_mortgage",
+            "value": "yes",
+            "unit": null,
+            "comparison": null,
+            "source_table": "products",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          }
+        ],
+        "impact": [
+          {
+            "metric": "emissions_kg_co2e",
+            "value": 116.56135325000001,
+            "unit": "kg CO2e",
+            "horizon": "per year",
+            "status": "OK",
+            "formula": "(0 kWh \u00d7 0.15 \u00d7 0.18231 kg CO2e/kWh) + (16194.7 kWh \u00d7 0.05 \u00d7 (0.13096 + 0.01299) kg CO2e/kWh)",
+            "inputs": {
+              "gas_kwh_12m": 0.0,
+              "elec_kwh_12m": 16194.7,
+              "energy_months_observed": 12,
+              "gas_saving_share": 0.15,
+              "elec_saving_share": 0.05,
+              "natural_gas_factor": 0.18231,
+              "grid_generation_factor": 0.13096,
+              "grid_td_factor": 0.01299,
+              "gas_saved_kwh": 0.0,
+              "elec_saved_kwh": 809.7350000000001
+            },
+            "factors": [
+              {
+                "activity": "natural_gas",
+                "value": 0.18231,
+                "unit": "kWh (gross CV)",
+                "source": "UK Government GHG Conversion Factors for Company Reporting (DESNZ, 2026), sheet 'Fuels' > Gaseous fuels > Natural gas, kWh (Gross CV), kg CO2e"
+              },
+              {
+                "activity": "uk_grid_electricity_generation",
+                "value": 0.13096,
+                "unit": "kWh",
+                "source": "UK Government GHG Conversion Factors for Company Reporting (DESNZ, 2026), sheet 'UK electricity' > Electricity: UK, 2026, per kWh, kg CO2e"
+              },
+              {
+                "activity": "uk_grid_electricity_td_losses",
+                "value": 0.01299,
+                "unit": "kWh",
+                "source": "UK Government GHG Conversion Factors for Company Reporting (DESNZ, 2026), sheet 'Transmission and distribution' > T&D- UK electricity, 2026, per kWh, kg CO2e"
+              },
+              {
+                "activity": "green_home_gas_saving_share",
+                "value": 0.15,
+                "unit": "fraction",
+                "source": "~15% gas reduction from fabric-efficiency package (loft + cavity wall insulation, heating controls). Source: Energy Saving Trust 2026 \u2014 typical semi-detached saves 15-30 EPC points; loft insulation alone saves \u00a3180-\u00a3285/yr gas (EST 2026)"
+              },
+              {
+                "activity": "green_home_electricity_saving_share",
+                "value": 0.05,
+                "unit": "fraction",
+                "source": "~5% electricity reduction from heating controls / efficiency. Source: Energy Saving Trust 2026 \u2014 smart heating controls save \u00a375-\u00a3150/yr (EST 2026)"
+              }
+            ],
+            "assumptions": [
+              "green_home_gas_saving_share = 0.15 \u2014 typical fabric-efficiency package (team assumption; cite Energy Saving Trust if available).",
+              "green_home_electricity_saving_share = 0.05 \u2014 heating controls/efficiency (team assumption).",
+              "Energy data covers 12 of 12 months (>= 6 required)."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "energy_kwh",
+            "value": 809.7350000000001,
+            "unit": "kWh",
+            "horizon": "per year",
+            "status": "OK",
+            "formula": "0 kWh \u00d7 0.15 + 16194.7 kWh \u00d7 0.05",
+            "inputs": {
+              "gas_kwh_12m": 0.0,
+              "elec_kwh_12m": 16194.7,
+              "gas_saved_kwh": 0.0,
+              "elec_saved_kwh": 809.7350000000001,
+              "energy_saved_kwh": 809.7350000000001
+            },
+            "factors": [
+              {
+                "activity": "green_home_gas_saving_share",
+                "value": 0.15,
+                "unit": "fraction",
+                "source": "~15% gas reduction from fabric-efficiency package (loft + cavity wall insulation, heating controls). Source: Energy Saving Trust 2026 \u2014 typical semi-detached saves 15-30 EPC points; loft insulation alone saves \u00a3180-\u00a3285/yr gas (EST 2026)"
+              },
+              {
+                "activity": "green_home_electricity_saving_share",
+                "value": 0.05,
+                "unit": "fraction",
+                "source": "~5% electricity reduction from heating controls / efficiency. Source: Energy Saving Trust 2026 \u2014 smart heating controls save \u00a375-\u00a3150/yr (EST 2026)"
+              }
+            ],
+            "assumptions": [
+              "Energy saved per year (gas + electricity combined as kWh).",
+              "Excludes any rebound effect (occupants may heat to a higher temperature after efficiency upgrades)."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          }
+        ],
+        "action": null,
+        "model_version": "gp02-lgbm-v1",
+        "needs_human_review": false
+      },
+      {
+        "opportunity": "SOLAR_FINANCE",
+        "product_id": "GP03",
+        "status": "RECOMMENDED",
+        "propensity": 0.534052,
+        "confidence": 0.6024,
+        "reason_codes": [
+          "HIGH_ELECTRICITY_USE",
+          "HIGH_ENERGY_SPEND",
+          "SUSTAINABILITY_PREFERENCE"
+        ],
+        "rule_out_codes": [],
+        "data_quality_codes": [],
+        "evidence": [
+          {
+            "code": "HIGH_ELECTRICITY_USE",
+            "feature": "elec_kwh_12m",
+            "value": 16194.7,
+            "unit": "kWh/year",
+            "comparison": "top 1% of customers",
+            "source_table": "energy_usage",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          },
+          {
+            "code": "HIGH_ENERGY_SPEND",
+            "feature": "energy_spend_12m",
+            "value": 5252.48,
+            "unit": "GBP/year",
+            "comparison": "top 2% of customers",
+            "source_table": "transactions",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          },
+          {
+            "code": "SUSTAINABILITY_PREFERENCE",
+            "feature": "sustainability_preference",
+            "value": "high",
+            "unit": null,
+            "comparison": null,
+            "source_table": "customers",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          }
+        ],
+        "impact": [
+          {
+            "metric": "emissions_kg_co2e",
+            "value": 506.704,
+            "unit": "kg CO2e",
+            "horizon": "per year",
+            "status": "OK",
+            "formula": "4 kWp \u00d7 880 kWh/kWp/year \u00d7 (0.13096 + 0.01299) kg CO2e/kWh",
+            "inputs": {
+              "region": "North West",
+              "solar_system_size_kwp": 4.0,
+              "solar_yield_kwh_per_kwp": 880.0,
+              "generation_kwh": 3520.0,
+              "grid_generation_factor": 0.13096,
+              "grid_td_factor": 0.01299
+            },
+            "factors": [
+              {
+                "activity": "uk_grid_electricity_generation",
+                "value": 0.13096,
+                "unit": "kWh",
+                "source": "UK Government GHG Conversion Factors for Company Reporting (DESNZ, 2026), sheet 'UK electricity' > Electricity: UK, 2026, per kWh, kg CO2e"
+              },
+              {
+                "activity": "uk_grid_electricity_td_losses",
+                "value": 0.01299,
+                "unit": "kWh",
+                "source": "UK Government GHG Conversion Factors for Company Reporting (DESNZ, 2026), sheet 'Transmission and distribution' > T&D- UK electricity, 2026, per kWh, kg CO2e"
+              },
+              {
+                "activity": "solar_system_size_kwp",
+                "value": 4.0,
+                "unit": "kWp",
+                "source": "Typical UK domestic system size. Source: MCS 2026 installation data \u2014 4.0 kWp is modal residential system size"
+              },
+              {
+                "activity": "solar_yield_North West",
+                "value": 880.0,
+                "unit": "kWh/kWp/year",
+                "source": "PVGIS 2026: North West median 875-900. Source: solarinfo.uk 2026 (Greater Manchester 880, Cheshire 900, Merseyside 880, median ~880)"
+              }
+            ],
+            "assumptions": [
+              "solar_system_size_kwp = 4 \u2014 typical UK domestic system (team assumption).",
+              "solar_yield for North West = 880 kWh/kWp/year (PVGIS approximation, regional not per-roof).",
+              "Grid factor = generation + T&D: solar mainly replaces electricity the home would otherwise buy from the grid (consistency with GP01/GP02).",
+              "No credit for exported surplus beyond self-consumption is taken in the energy metric; emissions are counted on full generation displacing grid."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "energy_kwh",
+            "value": 1584.0,
+            "unit": "kWh",
+            "horizon": "per year",
+            "status": "OK",
+            "formula": "min(3520 kWh \u00d7 0.45 self-consumption, 16194.7 kWh home usage)",
+            "inputs": {
+              "generation_kwh": 3520.0,
+              "self_consumption_share": 0.45,
+              "elec_kwh_12m": 16194.7,
+              "grid_energy_displaced_kwh": 1584.0
+            },
+            "factors": [
+              {
+                "activity": "solar_self_consumption_share",
+                "value": 0.45,
+                "unit": "fraction",
+                "source": "45% self-consumption of PV generation. Source: McKenna et al. 2018 (Energy Policy, 302 UK households, CLNR trial) \u2014 empirical average 45% of PV generation self-consumed; corroborated by MCS MGD 003 guidance"
+              }
+            ],
+            "assumptions": [
+              "Grid electricity the home no longer buys: the part of generation used behind the meter, capped at the home's actual usage.",
+              "Exported surplus is not counted as displaced grid energy (conservative)."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          }
+        ],
+        "action": "Get a solar estimate",
+        "model_version": "gp03-lgbm-v1",
+        "needs_human_review": false
+      },
+      {
+        "opportunity": "PAPERLESS",
+        "product_id": "GP04",
+        "status": "RECOMMENDED",
+        "propensity": 0.915031,
+        "confidence": 0.9542,
+        "reason_codes": [
+          "HIGH_DIGITAL_ACTIVITY",
+          "LOW_BRANCH_USE",
+          "SUSTAINABILITY_PREFERENCE"
+        ],
+        "rule_out_codes": [],
+        "data_quality_codes": [],
+        "evidence": [
+          {
+            "code": "HIGH_DIGITAL_ACTIVITY",
+            "feature": "digital_txn_mean",
+            "value": 39.67,
+            "unit": "transactions/month",
+            "comparison": "top 7% of customers",
+            "source_table": "digital_usage",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          },
+          {
+            "code": "LOW_BRANCH_USE",
+            "feature": "branch_visits_mean",
+            "value": 0.08,
+            "unit": "visits/month",
+            "comparison": "bottom 11% of customers",
+            "source_table": "digital_usage",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          },
+          {
+            "code": "SUSTAINABILITY_PREFERENCE",
+            "feature": "sustainability_preference",
+            "value": "high",
+            "unit": null,
+            "comparison": null,
+            "source_table": "customers",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          }
+        ],
+        "impact": [
+          {
+            "metric": "paper_sheets",
+            "value": 36.0,
+            "unit": "sheets",
+            "horizon": "per year",
+            "status": "OK",
+            "formula": "12 statements/year \u00d7 3 sheets/statement",
+            "inputs": {
+              "paper_statements_12m": 12.0,
+              "paper_sheets_per_statement": 3.0,
+              "sheets_per_year": 36.0
+            },
+            "factors": [
+              {
+                "activity": "paper_sheets_per_statement",
+                "value": 3.0,
+                "unit": "sheets",
+                "source": "Average 3 pages per mailed statement (incl. letter). Source: Industry standard for UK bank/utility statements 2026"
+              }
+            ],
+            "assumptions": [
+              "paper_statements_12m is ALREADY annualised in the features contract (sum over observed months \u00f7 months observed \u00d7 12) \u2014 not annualised again.",
+              "paper_sheets_per_statement = 3 incl. letter window (team assumption).",
+              "paper_grams_per_sheet = 4.99 g (80 gsm A4, verified arithmetic).",
+              "Emissions cover paper material production only \u2014 printing and postage are excluded (no factors in scope)."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "emissions_kg_co2e",
+            "value": 0.24136271238960005,
+            "unit": "kg CO2e",
+            "horizon": "per year",
+            "status": "OK",
+            "formula": "36 sheets \u00d7 4.99 g/sheet \u00f7 1,000,000 = 0.00017964 tonnes \u00d7 1343.59 kg CO2e/tonne",
+            "inputs": {
+              "sheets_per_year": 36.0,
+              "paper_grams_per_sheet": 4.99,
+              "paper_kg_per_year": 0.17964000000000002,
+              "paper_tonnes_per_year": 0.00017964000000000004,
+              "paper_primary_production_factor": 1343.59114
+            },
+            "factors": [
+              {
+                "activity": "paper_primary_production",
+                "value": 1343.59114,
+                "unit": "tonne",
+                "source": "UK Government GHG Conversion Factors for Company Reporting (DESNZ, 2026), sheet 'Material use' > Paper > Paper and board: paper, Primary material production, per tonne, kg CO2e"
+              },
+              {
+                "activity": "paper_grams_per_sheet",
+                "value": 4.99,
+                "unit": "g/sheet",
+                "source": "80 gsm A4 (0.0624 m2 x 80 g/m2). Source: ISO 536 paper standard"
+              }
+            ],
+            "assumptions": [
+              "paper_statements_12m is ALREADY annualised in the features contract (sum over observed months \u00f7 months observed \u00d7 12) \u2014 not annualised again.",
+              "paper_sheets_per_statement = 3 incl. letter window (team assumption).",
+              "paper_grams_per_sheet = 4.99 g (80 gsm A4, verified arithmetic).",
+              "Emissions cover paper material production only \u2014 printing and postage are excluded (no factors in scope)."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "digital_adoption",
+            "value": 1.0,
+            "unit": "account switched to digital",
+            "horizon": "per year",
+            "status": "OK",
+            "formula": "1 account switches from paper to digital statements",
+            "inputs": {
+              "accounts_switched": 1
+            },
+            "factors": [],
+            "assumptions": [
+              "Digital adoption is a service-quality metric, NOT a carbon reduction; reported separately and never added to emissions.",
+              "Applies to the customer's statements, not to other banks' mail."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          }
+        ],
+        "action": "Go paperless",
+        "model_version": "gp04-lgbm-v1",
+        "needs_human_review": false
+      }
+    ],
+    "customer_data_quality_codes": [],
+    "eligibility_note": "Propensity is an estimate of interest, not financial eligibility. Eligibility is decided by the bank's product criteria and approval process.",
+    "memory_applied": false
+  },
+  "expected": {
+    "must_show": [
+      "EV_FINANCE",
+      "SOLAR_FINANCE",
+      "PAPERLESS"
+    ],
+    "must_not_show": [
+      "GREEN_HOME"
+    ],
+    "must_have_caveats": [],
+    "must_have_human_review_caveat": []
+  }
+}

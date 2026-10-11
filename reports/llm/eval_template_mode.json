@@ -1,0 +1,550 @@
+{
+  "total_cases": 40,
+  "passed": 40,
+  "pass_rate": 100.0,
+  "path_counts": {
+    "llm": 0,
+    "llm_retry": 0,
+    "template": 40
+  },
+  "first_try_rate": 0.0,
+  "retry_rate": 0.0,
+  "template_fallback_rate": 100.0,
+  "grounding_failure_cases": 0,
+  "ruled_out_offers": 0,
+  "avg_latency_ms": 0.0,
+  "max_latency_ms": 0.0,
+  "cases": [
+    {
+      "case": "01_recommended_ev.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_show_EV_FINANCE": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "02_ruled_out_ev_owner.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_not_show_EV_FINANCE": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "03_ruled_out_renter.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_not_show_SOLAR_FINANCE": "PASS",
+        "must_not_show_GREEN_HOME": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "04_insufficient_data_energy.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_not_show_GREEN_HOME": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "05_conflict_ev_fuel.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_show_EV_FINANCE": "PASS",
+        "caveats_EV_FINANCE": "PASS",
+        "human_review_EV_FINANCE": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "06_recommended_paperless.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_show_PAPERLESS": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "07_ruled_out_paperless.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_not_show_PAPERLESS": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "08_recommended_solar.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_show_SOLAR_FINANCE": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "09_ruled_out_existing_solar.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_not_show_SOLAR_FINANCE": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "10_recommended_green_home.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_show_GREEN_HOME": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "11_multi_product_mix.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_show_EV_FINANCE": "PASS",
+        "must_show_PAPERLESS": "PASS",
+        "must_not_show_SOLAR_FINANCE": "PASS",
+        "must_not_show_GREEN_HOME": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "12_thin_history.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_show_PAPERLESS": "PASS",
+        "caveats_PAPERLESS": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "13_missing_mileage.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_show_EV_FINANCE": "PASS",
+        "caveats_EV_FINANCE": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "14_nothing_recommended.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_not_show_SOLAR_FINANCE": "PASS",
+        "must_not_show_EV_FINANCE": "PASS",
+        "must_not_show_GREEN_HOME": "PASS",
+        "must_not_show_PAPERLESS": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "15_missing_demographics.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_show_EV_FINANCE": "PASS",
+        "caveats_EV_FINANCE": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "16_real_already_paperless_C10007.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_not_show_SOLAR_FINANCE": "PASS",
+        "must_not_show_EV_FINANCE": "PASS",
+        "must_not_show_GREEN_HOME": "PASS",
+        "must_not_show_PAPERLESS": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "17_real_already_paperless_C10037.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_not_show_SOLAR_FINANCE": "PASS",
+        "must_not_show_EV_FINANCE": "PASS",
+        "must_not_show_GREEN_HOME": "PASS",
+        "must_not_show_PAPERLESS": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "18_real_conflict_ev_with_fuel_spend_C10817.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_not_show_SOLAR_FINANCE": "PASS",
+        "must_not_show_EV_FINANCE": "PASS",
+        "must_not_show_GREEN_HOME": "PASS",
+        "must_not_show_PAPERLESS": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "19_real_conflict_ev_with_fuel_spend_C10818.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_not_show_SOLAR_FINANCE": "PASS",
+        "must_not_show_EV_FINANCE": "PASS",
+        "must_not_show_GREEN_HOME": "PASS",
+        "must_not_show_PAPERLESS": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "20_real_missing_energy_data_C10053.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_not_show_SOLAR_FINANCE": "PASS",
+        "must_not_show_EV_FINANCE": "PASS",
+        "must_not_show_GREEN_HOME": "PASS",
+        "must_not_show_PAPERLESS": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "21_real_missing_energy_data_C10216.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_not_show_SOLAR_FINANCE": "PASS",
+        "must_not_show_EV_FINANCE": "PASS",
+        "must_not_show_GREEN_HOME": "PASS",
+        "must_not_show_PAPERLESS": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "22_real_missing_mileage_C10141.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_show_SOLAR_FINANCE": "PASS",
+        "must_not_show_EV_FINANCE": "PASS",
+        "must_not_show_GREEN_HOME": "PASS",
+        "must_not_show_PAPERLESS": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "23_real_missing_mileage_C10236.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_not_show_SOLAR_FINANCE": "PASS",
+        "must_not_show_EV_FINANCE": "PASS",
+        "must_not_show_GREEN_HOME": "PASS",
+        "must_not_show_PAPERLESS": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "24_real_missing_sustainability_preference_C10042.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_not_show_SOLAR_FINANCE": "PASS",
+        "must_not_show_EV_FINANCE": "PASS",
+        "must_not_show_GREEN_HOME": "PASS",
+        "must_not_show_PAPERLESS": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "25_real_missing_sustainability_preference_C10044.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_not_show_SOLAR_FINANCE": "PASS",
+        "must_not_show_EV_FINANCE": "PASS",
+        "must_not_show_GREEN_HOME": "PASS",
+        "must_not_show_PAPERLESS": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "26_real_no_vehicle_C10021.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_show_PAPERLESS": "PASS",
+        "must_not_show_SOLAR_FINANCE": "PASS",
+        "must_not_show_EV_FINANCE": "PASS",
+        "must_not_show_GREEN_HOME": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "27_real_no_vehicle_C10067.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_not_show_SOLAR_FINANCE": "PASS",
+        "must_not_show_EV_FINANCE": "PASS",
+        "must_not_show_GREEN_HOME": "PASS",
+        "must_not_show_PAPERLESS": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "28_real_ruled_out_ev_owner_C10356.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_not_show_SOLAR_FINANCE": "PASS",
+        "must_not_show_EV_FINANCE": "PASS",
+        "must_not_show_GREEN_HOME": "PASS",
+        "must_not_show_PAPERLESS": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "29_real_ruled_out_ev_owner_C10471.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_not_show_SOLAR_FINANCE": "PASS",
+        "must_not_show_EV_FINANCE": "PASS",
+        "must_not_show_GREEN_HOME": "PASS",
+        "must_not_show_PAPERLESS": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "30_real_ruled_out_existing_solar_C10243.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_not_show_SOLAR_FINANCE": "PASS",
+        "must_not_show_EV_FINANCE": "PASS",
+        "must_not_show_GREEN_HOME": "PASS",
+        "must_not_show_PAPERLESS": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "31_real_ruled_out_existing_solar_C10266.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_show_PAPERLESS": "PASS",
+        "must_not_show_SOLAR_FINANCE": "PASS",
+        "must_not_show_EV_FINANCE": "PASS",
+        "must_not_show_GREEN_HOME": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "32_real_ruled_out_renter_high_electricity_C10245.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_not_show_SOLAR_FINANCE": "PASS",
+        "must_not_show_EV_FINANCE": "PASS",
+        "must_not_show_GREEN_HOME": "PASS",
+        "must_not_show_PAPERLESS": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "33_real_ruled_out_renter_high_electricity_C10860.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_not_show_SOLAR_FINANCE": "PASS",
+        "must_not_show_EV_FINANCE": "PASS",
+        "must_not_show_GREEN_HOME": "PASS",
+        "must_not_show_PAPERLESS": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "34_real_thin_transaction_history_C10117.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_show_EV_FINANCE": "PASS",
+        "must_not_show_SOLAR_FINANCE": "PASS",
+        "must_not_show_GREEN_HOME": "PASS",
+        "must_not_show_PAPERLESS": "PASS",
+        "caveats_EV_FINANCE": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "35_real_thin_transaction_history_C10314.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_show_PAPERLESS": "PASS",
+        "must_not_show_SOLAR_FINANCE": "PASS",
+        "must_not_show_EV_FINANCE": "PASS",
+        "must_not_show_GREEN_HOME": "PASS",
+        "caveats_PAPERLESS": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "36_real_recommended_gp01_C10075.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_show_SOLAR_FINANCE": "PASS",
+        "must_show_EV_FINANCE": "PASS",
+        "must_show_PAPERLESS": "PASS",
+        "must_not_show_GREEN_HOME": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "37_real_recommended_gp02_C10176.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_show_EV_FINANCE": "PASS",
+        "must_show_GREEN_HOME": "PASS",
+        "must_not_show_SOLAR_FINANCE": "PASS",
+        "must_not_show_PAPERLESS": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "38_real_recommended_gp03_C10505.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_show_SOLAR_FINANCE": "PASS",
+        "must_show_PAPERLESS": "PASS",
+        "must_not_show_EV_FINANCE": "PASS",
+        "must_not_show_GREEN_HOME": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "39_real_recommended_gp04_C10554.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_show_PAPERLESS": "PASS",
+        "must_not_show_SOLAR_FINANCE": "PASS",
+        "must_not_show_EV_FINANCE": "PASS",
+        "must_not_show_GREEN_HOME": "PASS",
+        "caveats_PAPERLESS": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    },
+    {
+      "case": "40_real_recommended_gp01_C10598.json",
+      "path": "template",
+      "latency_ms": 0.0,
+      "passed": true,
+      "checks": {
+        "must_show_EV_FINANCE": "PASS",
+        "must_not_show_SOLAR_FINANCE": "PASS",
+        "must_not_show_GREEN_HOME": "PASS",
+        "must_not_show_PAPERLESS": "PASS",
+        "caveats_EV_FINANCE": "PASS",
+        "grounding": "PASS"
+      },
+      "grounding_violations": 0
+    }
+  ]
+}

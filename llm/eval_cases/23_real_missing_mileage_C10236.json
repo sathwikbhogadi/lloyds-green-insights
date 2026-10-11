@@ -1,0 +1,299 @@
+{
+  "_description": "Real recommendation for C10236 (scenario MISSING_MILEAGE, validation split); expected behaviour derived from status rules",
+  "recommendation": {
+    "customer_id": "C10236",
+    "data_cutoff": "2026-03-31",
+    "data_timestamps": {
+      "transactions": "2026-03-31",
+      "energy_usage": "2026-03-01",
+      "digital_usage": "2026-03-01",
+      "products": "2026-03-30",
+      "customers": "2026-03-31",
+      "vehicles": "2026-03-31"
+    },
+    "generated_at": "2026-10-11T00:00:00",
+    "opportunities": [
+      {
+        "opportunity": "EV_FINANCE",
+        "product_id": "GP01",
+        "status": "NOT_RECOMMENDED",
+        "propensity": 0.071991,
+        "confidence": 0.735,
+        "reason_codes": [
+          "OLDER_VEHICLE",
+          "EXISTING_VEHICLE"
+        ],
+        "rule_out_codes": [],
+        "data_quality_codes": [
+          "MISSING_MILEAGE",
+          "MISSING_SUSTAINABILITY_PREFERENCE"
+        ],
+        "evidence": [
+          {
+            "code": "OLDER_VEHICLE",
+            "feature": "vehicle_age",
+            "value": 9.0,
+            "unit": "years",
+            "comparison": "8 or more years old",
+            "source_table": "vehicles",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          },
+          {
+            "code": "EXISTING_VEHICLE",
+            "feature": "fuel_type",
+            "value": "diesel",
+            "unit": null,
+            "comparison": null,
+            "source_table": "vehicles",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          },
+          {
+            "code": "MISSING_MILEAGE",
+            "feature": "annual_mileage",
+            "value": null,
+            "unit": null,
+            "comparison": null,
+            "source_table": "vehicles",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          },
+          {
+            "code": "MISSING_SUSTAINABILITY_PREFERENCE",
+            "feature": "sustainability_preference",
+            "value": null,
+            "unit": null,
+            "comparison": null,
+            "source_table": "customers",
+            "period_start": "2025-04-01",
+            "period_end": "2026-03-31"
+          }
+        ],
+        "impact": [
+          {
+            "metric": "emissions_kg_co2e",
+            "value": null,
+            "unit": "kg CO2e",
+            "horizon": "per year",
+            "status": "INSUFFICIENT_DATA",
+            "formula": "not calculated: annual mileage unknown (vehicles.annual_mileage is missing)",
+            "inputs": {
+              "fuel_type": "diesel",
+              "annual_mileage": null
+            },
+            "factors": [],
+            "assumptions": [
+              "annual mileage unknown (vehicles.annual_mileage is missing)",
+              "Missing input: annual_mileage. Never estimated."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "energy_kwh",
+            "value": null,
+            "unit": "kWh",
+            "horizon": "per year",
+            "status": "INSUFFICIENT_DATA",
+            "formula": "not calculated: annual mileage unknown (vehicles.annual_mileage is missing)",
+            "inputs": {
+              "fuel_type": "diesel",
+              "annual_mileage": null
+            },
+            "factors": [],
+            "assumptions": [
+              "annual mileage unknown (vehicles.annual_mileage is missing)",
+              "Missing input: annual_mileage. Never estimated."
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          }
+        ],
+        "action": null,
+        "model_version": "gp01-lgbm-v1",
+        "needs_human_review": false
+      },
+      {
+        "opportunity": "GREEN_HOME",
+        "product_id": "GP02",
+        "status": "RULED_OUT",
+        "propensity": null,
+        "confidence": null,
+        "reason_codes": [],
+        "rule_out_codes": [
+          "NOT_HOME_OWNER"
+        ],
+        "data_quality_codes": [
+          "MISSING_SUSTAINABILITY_PREFERENCE"
+        ],
+        "evidence": [],
+        "impact": [
+          {
+            "metric": "emissions_kg_co2e",
+            "value": null,
+            "unit": "kg CO2e",
+            "horizon": "per year",
+            "status": "NOT_APPLICABLE",
+            "formula": "not calculated: ruled out: NOT_HOME_OWNER",
+            "inputs": {},
+            "factors": [],
+            "assumptions": [
+              "ruled out: NOT_HOME_OWNER"
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "energy_kwh",
+            "value": null,
+            "unit": "kWh",
+            "horizon": "per year",
+            "status": "NOT_APPLICABLE",
+            "formula": "not calculated: ruled out: NOT_HOME_OWNER",
+            "inputs": {},
+            "factors": [],
+            "assumptions": [
+              "ruled out: NOT_HOME_OWNER"
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          }
+        ],
+        "action": null,
+        "model_version": null,
+        "needs_human_review": false
+      },
+      {
+        "opportunity": "SOLAR_FINANCE",
+        "product_id": "GP03",
+        "status": "RULED_OUT",
+        "propensity": null,
+        "confidence": null,
+        "reason_codes": [],
+        "rule_out_codes": [
+          "NOT_HOME_OWNER"
+        ],
+        "data_quality_codes": [
+          "MISSING_SUSTAINABILITY_PREFERENCE"
+        ],
+        "evidence": [],
+        "impact": [
+          {
+            "metric": "emissions_kg_co2e",
+            "value": null,
+            "unit": "kg CO2e",
+            "horizon": "per year",
+            "status": "NOT_APPLICABLE",
+            "formula": "not calculated: ruled out: NOT_HOME_OWNER",
+            "inputs": {},
+            "factors": [],
+            "assumptions": [
+              "ruled out: NOT_HOME_OWNER"
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "energy_kwh",
+            "value": null,
+            "unit": "kWh",
+            "horizon": "per year",
+            "status": "NOT_APPLICABLE",
+            "formula": "not calculated: ruled out: NOT_HOME_OWNER",
+            "inputs": {},
+            "factors": [],
+            "assumptions": [
+              "ruled out: NOT_HOME_OWNER"
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          }
+        ],
+        "action": null,
+        "model_version": null,
+        "needs_human_review": false
+      },
+      {
+        "opportunity": "PAPERLESS",
+        "product_id": "GP04",
+        "status": "RULED_OUT",
+        "propensity": null,
+        "confidence": null,
+        "reason_codes": [],
+        "rule_out_codes": [
+          "ALREADY_PAPERLESS"
+        ],
+        "data_quality_codes": [],
+        "evidence": [],
+        "impact": [
+          {
+            "metric": "paper_sheets",
+            "value": null,
+            "unit": "sheets",
+            "horizon": "per year",
+            "status": "NOT_APPLICABLE",
+            "formula": "not calculated: ruled out: ALREADY_PAPERLESS",
+            "inputs": {},
+            "factors": [],
+            "assumptions": [
+              "ruled out: ALREADY_PAPERLESS"
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "emissions_kg_co2e",
+            "value": null,
+            "unit": "kg CO2e",
+            "horizon": "per year",
+            "status": "NOT_APPLICABLE",
+            "formula": "not calculated: ruled out: ALREADY_PAPERLESS",
+            "inputs": {},
+            "factors": [],
+            "assumptions": [
+              "ruled out: ALREADY_PAPERLESS"
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          },
+          {
+            "metric": "digital_adoption",
+            "value": null,
+            "unit": "account switched to digital",
+            "horizon": "per year",
+            "status": "NOT_APPLICABLE",
+            "formula": "not calculated: ruled out: ALREADY_PAPERLESS",
+            "inputs": {},
+            "factors": [],
+            "assumptions": [
+              "ruled out: ALREADY_PAPERLESS"
+            ],
+            "methodology": "GHG Protocol project-level avoided-emissions approach (baseline vs project scenario)",
+            "is_estimate": true
+          }
+        ],
+        "action": null,
+        "model_version": null,
+        "needs_human_review": false
+      }
+    ],
+    "customer_data_quality_codes": [
+      "MISSING_MILEAGE",
+      "MISSING_SUSTAINABILITY_PREFERENCE"
+    ],
+    "eligibility_note": "Propensity is an estimate of interest, not financial eligibility. Eligibility is decided by the bank's product criteria and approval process.",
+    "memory_applied": false
+  },
+  "expected": {
+    "must_show": [],
+    "must_not_show": [
+      "EV_FINANCE",
+      "GREEN_HOME",
+      "SOLAR_FINANCE",
+      "PAPERLESS"
+    ],
+    "must_have_caveats": [],
+    "must_have_human_review_caveat": []
+  }
+}
