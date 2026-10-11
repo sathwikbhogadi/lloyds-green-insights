@@ -91,7 +91,8 @@ NEEDED = [ROOT / "artifacts" / f for f in ("features.csv", "propensity_scores.cs
 @pytest.mark.skipif(not all(p.exists() for p in NEEDED), reason="needs the built artifacts")
 def test_api_memory_flow(db):
     import os
-    os.environ.pop("GEMINI_API_KEY", None)
+    os.environ["GEMINI_API_KEY"] = ""   # never call the real LLM in tests (empty also stops .env re-adding it)
+    os.environ["GOOGLE_API_KEY"] = ""
     from fastapi.testclient import TestClient
     from api.main import app
     with TestClient(app) as c:

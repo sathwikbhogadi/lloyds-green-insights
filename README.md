@@ -35,7 +35,7 @@ Copy-Item .env.example .env
 Then edit `.env` (it is ignored by Git; the key stays on the backend):
 ```dotenv
 GEMINI_API_KEY=your_key_here
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.8-flash
 ```
 
 ## 4. Run

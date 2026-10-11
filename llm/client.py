@@ -23,7 +23,7 @@ _cache: dict[str, dict[str, Any]] = {}
 
 # ---------- Lazy client ----------
 _client = None
-_model_name: str = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+_model_name: str = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash").strip() or "gemini-3.8-flash"
 
 
 def _get_client():

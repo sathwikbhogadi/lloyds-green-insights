@@ -42,11 +42,20 @@ ruled-out offers (must be 0), and average and maximum latency.
 | Mode | Command | Cases | Pass rate | Grounding failures | Ruled-out offers |
 |---|---|---|---|---|---|
 | Template (no API) | `python -m llm.eval_llm --dry-run --output reports/llm/eval_template_mode.json` | 40 | **100%** | **0** | **0** |
-| Live Gemini | `python -m llm.eval_llm --output reports/llm/eval_live.json` (needs `GEMINI_API_KEY` in `.env`) | 40 | *to be filled from eval_live.json* | | |
+| Live Gemini (`gemini-3.8-flash`) | `python -m llm.eval_llm --output reports/llm/eval_live.json` (needs `GEMINI_API_KEY` in `.env`) | 40 | **100%** | **0** | **0** |
 
 A bug found during evaluation was fixed. Number extraction read a sentence-ending full stop as a decimal point
 ("£3,200." became "3200."), which caused false grounding failures and unnecessary retries or template fallbacks.
 A regression test now covers it.
+
+**Live run details (`reports/llm/eval_live.json`):**
+- Gemini answered **16 of 40 cases**, and **all 16 passed grounding on the first try**: no retries
+  were needed and no number, product or action was invented. Median latency was 6.1 s.
+- The other 24 cases used the template fallback because the API was unavailable: 21 hit the free tier's
+  **daily request quota** (HTTP 429), 2 timed out (504) and 1 got a temporary server error (503). The fallback kept
+  every case correct (100% pass), which is exactly its purpose.
+- `gemini-2.5-flash` is no longer offered to new API users, so the default model is `gemini-3.8-flash`
+  (override with `GEMINI_MODEL`).
 
 **Limitations:**
 - The grounding checker verifies numbers, product names and actions. It cannot judge tone or subtle paraphrases,

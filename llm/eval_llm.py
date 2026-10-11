@@ -255,6 +255,11 @@ def _aggregate(results: list[dict]) -> dict:
 
 
 def main():
+    try:                                            # pick up GEMINI_API_KEY / GEMINI_MODEL from the repo's .env
+        from dotenv import load_dotenv
+        load_dotenv(Path(__file__).resolve().parent.parent / ".env", override=False)
+    except ImportError:
+        pass
     parser = argparse.ArgumentParser(description="Run LLM evaluation")
     parser.add_argument("--dry-run", action="store_true", help="Template-only, no API calls")
     parser.add_argument("--output", type=str, default=None, help="Write report to this file")

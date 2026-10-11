@@ -19,8 +19,8 @@ from contracts.schema import CustomerRecommendation  # noqa: E402
 @pytest.fixture(scope="module")
 def client():
     import os
-    os.environ.pop("GEMINI_API_KEY", None)        # never call the real LLM in tests
-    os.environ.pop("GOOGLE_API_KEY", None)
+    os.environ["GEMINI_API_KEY"] = ""   # never call the real LLM in tests (empty also stops .env re-adding it)
+    os.environ["GOOGLE_API_KEY"] = ""
     from api.main import app
     with TestClient(app) as c:                   # runs the start-up warm-up
         yield c
