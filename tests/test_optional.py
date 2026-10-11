@@ -115,5 +115,6 @@ def test_api_optional():
         b = c.get("/business/optional").json()["products"]
         assert set(b) == {"GP05", "GP06"}
         assert b["GP05"]["impact"]["emissions_kg_co2e_per_year"]["customers_with_estimate"] == 0
+        assert b["GP05"]["impact"]["emissions_kg_co2e_per_year"]["expected"] is None
         assert b["GP06"]["status_counts"].get("RULED_OUT", 0) > 0
         assert c.get("/business/optional", params={"split": "val"}).status_code == 200

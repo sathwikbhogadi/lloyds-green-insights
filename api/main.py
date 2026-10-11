@@ -439,8 +439,9 @@ def business_optional(split: Optional[str] = Query(None, pattern="^(train|val|te
             "recommended": int(len(rec)),
             "expected_take_ups": _clean(round(float(rec["propensity"].sum()), 1)) if len(rec) else 0.0,
             "impact": {"emissions_kg_co2e_per_year": {
-                "expected": _clean(round(float((ok["propensity"] * ok["emissions_kg_co2e"]).sum()), 1)),
-                "max_potential": _clean(round(float(ok["emissions_kg_co2e"].sum()), 1)),
+                # None (not 0) when no customer has an estimate: "not estimated" is not "zero impact"
+                "expected": _clean(round(float((ok["propensity"] * ok["emissions_kg_co2e"]).sum()), 1)) if len(ok) else None,
+                "max_potential": _clean(round(float(ok["emissions_kg_co2e"].sum()), 1)) if len(ok) else None,
                 "customers_with_estimate": int(len(ok)),
                 "customers_without_estimate": int(len(rec) - len(ok))}},
         }
