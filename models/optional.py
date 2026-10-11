@@ -100,8 +100,10 @@ def build_features(data: Path = C.GENERATED_DIR, core_csv: Path = P.ARTIFACTS / 
 
 def rule_outs(f: pd.DataFrame, pid: str) -> pd.Series:
     """Data rule-outs (rules gate, not the model). GP05 has none; GP06 needs a visible green purpose."""
+    # dtype=object keeps None as None (pandas 3 would otherwise infer a string dtype and turn None into NaN)
     if pid == "GP06":
-        return pd.Series(np.where(f["eligible_green_use_case"] == 1, None, "NO_ELIGIBLE_USE_CASE"), index=f.index)
+        codes = [None if ok == 1 else "NO_ELIGIBLE_USE_CASE" for ok in f["eligible_green_use_case"]]
+        return pd.Series(codes, index=f.index, dtype=object)
     return pd.Series([None] * len(f), index=f.index, dtype=object)
 
 
@@ -299,8 +301,9 @@ def score_all(res: dict, feats_pct: dict, factors) -> pd.DataFrame:
         p, conf, dq = float(res["_prop"][i]), float(res["_conf"][i]), res["_dq"][i]
         common = dict(opportunity=OPPORTUNITY[pid], product_id=pid, model_version=res["_version"],
                       data_quality_codes=dq)
-        if ro.iloc[i]:
-            o = OpportunityResult(**common, status=Status.RULED_OUT, rule_out_codes=[ro.iloc[i]],
+        code = ro.iloc[i]
+        if isinstance(code, str) and code:
+            o = OpportunityResult(**common, status=Status.RULED_OUT, rule_out_codes=[code],
                                   impact=impact(pid, r, True, factors))
         else:
             codes = select_codes(pid, res["_contrib"][i], r, feats_pct)
