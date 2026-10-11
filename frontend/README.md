@@ -15,7 +15,7 @@ Start the backend from the repository root:
 python -m uvicorn api.main:app --port 8000
 ```
 
-From `frontend/` (Node 22.18+; tested with 24.18):
+From `frontend/` (Node 20.19+ or 22.12+; tested with 22.14 and 24.18):
 
 ```powershell
 npm.cmd ci

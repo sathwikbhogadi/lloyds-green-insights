@@ -19,10 +19,18 @@ Endpoints
                                                 and status, expected + maximum-potential impact, reported
                                                 separately for CO2e, energy, paper and digital adoption
   GET /business/segments?product=GP01&by=region top segments (region / age_band / income_band) for a product
+  GET /business/customers?product=GP01          top recommended customers by estimated interest (shortlist)
+  GET /business/contacts?product=GP01&sort=propensity|impact   ranked contact list incl. expected CO2e
+  POST /customers/{customer_id}/responses       record "interested" / "not_now" / "not_interested" for a product
+  GET  /customers/{customer_id}/responses       that customer's response history
+  GET  /customers/{customer_id}/memory          recommendation before vs after memory, and what changed
+  GET  /responses?limit=50                      latest responses across customers (firm follow-up list)
+  Memory (optional extension) only reorders suggestions and withholds actions during a cool-down; it never
+  changes status, propensity, confidence, reason codes or impact. ?memory=false shows the raw recommendation.
 
 Business endpoints read artifacts/results.db (python -m engine.recommender, P3).
 
-Run (from the repo root, after the rebuild in reports/ml/HANDOVER_P3.md):
+Run (from the repo root, after `python run_all.py`):
   uvicorn api.main:app --port 8000          then open http://127.0.0.1:8000/docs
   python -m api.main                        same, on port 8000
 Gemini key (optional): GEMINI_API_KEY=... in .env at the repo root. Without it, explanations use the template.
@@ -38,6 +46,7 @@ from typing import Any, Optional
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 
 import config as C
 
@@ -50,7 +59,7 @@ except ImportError:                     # pragma: no cover
 logger = logging.getLogger("api")
 DATA_DIR = C.GENERATED_DIR
 STATE: dict[str, Any] = {"ready": False, "error": None, "warmup_seconds": None}
-REBUILD_HINT = "Run the rebuild in reports/ml/HANDOVER_P3.md (data -> features -> models -> scores) first."
+REBUILD_HINT = "Build the data and models first: python run_all.py"
 C360_CSV = C.ROOT / "artifacts" / "customer360.csv"
 RESULTS_DB = C.ROOT / "artifacts" / "results.db"
 INCOME_NAMES = {0: "<20k", 1: "20-35k", 2: "35-50k", 3: "50-75k", 4: "75-100k", 5: "100k+"}
@@ -103,6 +112,16 @@ def _clean(v):
     return v.item() if hasattr(v, "item") else v
 
 
+def _threshold_stat(product_id: str, key: str):
+    """Validation precision/recall at the recommendation threshold (artifacts/thresholds.json), if available."""
+    import json
+    path = C.ROOT / "artifacts" / "thresholds.json"
+    try:
+        return _cached_file(path, lambda pth: json.loads(pth.read_text()))["products"][product_id][key]
+    except (HTTPException, KeyError):
+        return None
+
+
 def _opportunities() -> pd.DataFrame:
     import sqlite3
 
@@ -142,7 +161,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="Green Customer Insights API", version="1.0",
               description="Recommendations (ML + rules + carbon engine) and grounded explanations per customer.",
               lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"], allow_headers=["*"])
 
 
 def _recommendation(customer_id: str):
@@ -246,6 +265,7 @@ def business_summary(split: Optional[str] = Query(None, pattern="^(train|val|tes
     products, totals = {}, {"emissions_kg_co2e": {"expected": 0.0, "max_potential": 0.0},
                             "paper_sheets": {"expected": 0.0, "max_potential": 0.0},
                             "digital_adoption_accounts": {"expected": 0.0, "max_potential": 0.0}}
+    from engine.recommender import RANGE_PCT
     for pid, g in df.groupby("product_id"):
         rec = g[g["status"] == "RECOMMENDED"]
         block = {
@@ -258,7 +278,14 @@ def business_summary(split: Optional[str] = Query(None, pattern="^(train|val|tes
             "recommended_mean_propensity": _clean(round(rec["propensity"].mean(), 4)) if len(rec) else None,
             "recommended_mean_confidence": _clean(round(rec["confidence"].mean(), 4)) if len(rec) else None,
             "needs_human_review": int(g["needs_human_review"].sum()),
-            "impact": {"emissions_kg_co2e_per_year": _impact_block(rec, "emissions_kg_co2e", "emissions_status")},
+            # Expected take-ups in the outcome window among RECOMMENDED customers = sum of calibrated propensity
+            # (a model estimate, not a promise), next to the precision/recall the threshold achieved on validation.
+            "expected_take_ups": _clean(round(float(rec["propensity"].sum()), 1)) if len(rec) else 0.0,
+            "validation_precision": _threshold_stat(pid, "val_precision"),
+            "validation_recall": _threshold_stat(pid, "val_recall"),
+            "impact": {"emissions_kg_co2e_per_year": {
+                **_impact_block(rec, "emissions_kg_co2e", "emissions_status"),
+                "uncertainty_plus_minus_pct": round(RANGE_PCT[pid] * 100, 1) if pid in RANGE_PCT else None}},
         }
         if pid in ENERGY_MEANING:
             block["impact"]["energy_kwh_per_year"] = {**_impact_block(rec, "energy_kwh", "energy_status"),
@@ -274,6 +301,10 @@ def business_summary(split: Optional[str] = Query(None, pattern="^(train|val|tes
                     totals[key][k] += block["impact"][src][k]
         for k in ("expected", "max_potential"):
             totals["emissions_kg_co2e"][k] += block["impact"]["emissions_kg_co2e_per_year"][k]
+        e_pct = RANGE_PCT.get(pid, 0.0)
+        exp_e = block["impact"]["emissions_kg_co2e_per_year"]["expected"]
+        totals["emissions_kg_co2e"]["expected_low"] = totals["emissions_kg_co2e"].get("expected_low", 0.0) + exp_e * (1 - e_pct)
+        totals["emissions_kg_co2e"]["expected_high"] = totals["emissions_kg_co2e"].get("expected_high", 0.0) + exp_e * (1 + e_pct)
         products[pid] = block
     totals = {k: {kk: round(vv, 1) for kk, vv in v.items()} for k, v in totals.items()}
     totals["energy_kwh"] = "not summed across products: the meaning differs (see each product)"
@@ -302,6 +333,28 @@ def business_customers(product: str = Query(..., pattern="^GP0[1-4]$"),
     return {"product": product, "total": int(len(df)),
             "ranking": "Estimated interest, then confidence; recommended customers without review flags",
             "customers": [{k: _clean(row[k]) for k in fields} for _, row in ranked.iterrows()]}
+
+
+@app.get("/business/contacts")
+def business_contacts(product: str = Query(..., pattern="^GP0[1-4]$"),
+                      sort: str = Query("propensity", pattern="^(propensity|impact)$"),
+                      split: Optional[str] = Query(None, pattern="^(train|val|test)$"),
+                      limit: int = Query(20, ge=1, le=500)) -> dict[str, Any]:
+    """Who to contact first: RECOMMENDED customers for one product (never ruled-out or review-flagged ones),
+    ranked by likelihood of take-up or by expected kg CO2e avoided per year."""
+    df = _opportunities()
+    rec = df[(df["product_id"] == product) & (df["status"] == "RECOMMENDED") & (df["needs_human_review"] == 0)]
+    if split:
+        rec = rec[rec["split"] == split]
+    rec = rec.assign(expected_kg_co2e_per_year=(rec["propensity"] * rec["emissions_kg_co2e"]).round(1))
+    key = "propensity" if sort == "propensity" else "expected_kg_co2e_per_year"
+    rec = rec.sort_values([key, "customer_id"], ascending=[False, True], na_position="last").head(limit)
+    rows = [{"customer_id": r.customer_id, "region": r.region, "propensity": _clean(round(r.propensity, 4)),
+             "confidence": _clean(round(r.confidence, 4)),
+             "expected_kg_co2e_per_year": _clean(r.expected_kg_co2e_per_year)} for r in rec.itertuples()]
+    return {"product": product, "sort": sort, "split": split or "all", "count": len(rows), "contacts": rows,
+            "note": "Ranked suggestions for outreach, not eligibility decisions; eligibility is decided by the "
+                    "bank's product criteria and approval process.", "impact_label": IMPACT_LABEL}
 
 
 @app.get("/business/segments")
@@ -334,14 +387,65 @@ def business_segments(product: str = Query(..., pattern="^GP0[1-4]$"),
             "impact_label": IMPACT_LABEL, "source": "artifacts/results.db (engine.recommender, P3)"}
 
 
+def _with_memory(rec, memory: bool):
+    if not memory:
+        return rec, []
+    from engine import memory as M
+    return M.apply(rec)
+
+
 @app.get("/customers/{customer_id}/recommendation")
-def get_recommendation(customer_id: str) -> dict[str, Any]:
-    return _recommendation(customer_id).model_dump(mode="json")
+def get_recommendation(customer_id: str, memory: bool = True) -> dict[str, Any]:
+    rec, _ = _with_memory(_recommendation(customer_id), memory)
+    return rec.model_dump(mode="json")
+
+
+class ResponseIn(BaseModel):
+    product_id: str
+    response: str
+
+
+@app.post("/customers/{customer_id}/responses")
+def post_response(customer_id: str, body: ResponseIn) -> dict[str, Any]:
+    from engine import memory as M
+    rec = _recommendation(customer_id)                       # 404 for unknown customers
+    try:
+        return M.record(rec.customer_id, body.product_id, body.response)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+
+
+@app.get("/customers/{customer_id}/responses")
+def get_responses(customer_id: str) -> dict[str, Any]:
+    from engine import memory as M
+    rec = _recommendation(customer_id)
+    return {"customer_id": rec.customer_id, "responses": M.history(rec.customer_id)}
+
+
+@app.get("/customers/{customer_id}/memory")
+def get_memory(customer_id: str) -> dict[str, Any]:
+    """Show how the recommendation changes as memory builds (before vs after)."""
+    from engine import memory as M
+    raw = _recommendation(customer_id)
+    adapted, changes = M.apply(raw)
+    view = lambda r: [{"product_id": o.product_id, "status": o.status.value, "propensity": o.propensity,  # noqa: E731
+                       "action": o.action} for o in r.opportunities]
+    return {"customer_id": raw.customer_id, "responses": list(M.latest(raw.customer_id).values()),
+            "before": view(raw), "after": view(adapted), "changes": changes,
+            "rule": "Memory may reorder suggestions and withhold actions during a cool-down; it never changes "
+                    "status, propensity, confidence, reason codes or impact."}
+
+
+@app.get("/responses")
+def list_responses(limit: int = Query(50, ge=1, le=1000)) -> dict[str, Any]:
+    from engine import memory as M
+    return {"responses": M.history(limit=limit)}
+
 
 
 @app.get("/customers/{customer_id}/insights")
-def get_insights(customer_id: str, use_llm: bool = True) -> dict[str, Any]:
-    rec = _recommendation(customer_id)
+def get_insights(customer_id: str, use_llm: bool = True, memory: bool = True) -> dict[str, Any]:
+    rec, _ = _with_memory(_recommendation(customer_id), memory)
     customer_id = rec.customer_id
     t0 = time.time()
     if use_llm:

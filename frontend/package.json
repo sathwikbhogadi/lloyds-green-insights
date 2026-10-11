@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "start": "npm run build && npm run preview -- --port 5173 --strictPort",
-    "dev": "vite --configLoader native --host 127.0.0.1",
-    "build": "tsc --noEmit && vite build --configLoader native",
-    "preview": "vite preview --configLoader native --host 127.0.0.1",
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1",
     "test": "node --experimental-strip-types --test tests/*.test.ts"
   },
   "dependencies": {
