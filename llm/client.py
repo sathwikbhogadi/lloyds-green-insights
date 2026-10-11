@@ -23,7 +23,7 @@ _cache: dict[str, dict[str, Any]] = {}
 
 # ---------- Lazy client ----------
 _client = None
-_model_name: str = "gemini-3.8-flash"  # Confirm availability before submission
+_model_name: str = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
 
 
 def _get_client():
@@ -39,7 +39,8 @@ def _get_client():
         )
 
     from google import genai
-    _client = genai.Client(api_key=api_key)
+    from google.genai import types
+    _client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=30_000))
     logger.info("Gemini client initialised (model: %s)", _model_name)
     return _client
 
@@ -100,6 +101,7 @@ def call_gemini(
             model=_model_name,
             contents=full_user_prompt,
             config=types.GenerateContentConfig(
+                http_options=types.HttpOptions(timeout=int(timeout_seconds * 1000)),
                 system_instruction=system_prompt,
                 temperature=temperature,
                 max_output_tokens=max_output_tokens,

@@ -1,7 +1,34 @@
-data/generated/
-__pycache__/
-*.pyc
+# Local secrets (commit templates only)
 .env
-artifacts/
-data/generated_small/
+.env.*
+!.env.example
+
+# Python environments and caches
 .venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Rebuildable datasets and model artifacts
+data/generated/
+data/generated_small/
+artifacts/
+
+# Frontend dependencies, builds and browser captures
+node_modules/
+dist/
+.browser-profile/
+.checks/
+*.tsbuildinfo
+
+# Local editor / operating-system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

@@ -287,6 +287,23 @@ def business_summary(split: Optional[str] = Query(None, pattern="^(train|val|tes
     }
 
 
+@app.get("/business/customers")
+def business_customers(product: str = Query(..., pattern="^GP0[1-4]$"),
+                       split: Optional[str] = Query(None, pattern="^(train|val|test)$"),
+                       limit: int = Query(10, ge=1, le=100)) -> dict[str, Any]:
+    df = _opportunities()
+    df = df[(df["product_id"] == product) & (df["status"] == "RECOMMENDED")
+            & (df["needs_human_review"] == 0) & df["propensity"].notna()]
+    if split:
+        df = df[df["split"] == split]
+    ranked = df.sort_values(["propensity", "confidence", "customer_id"],
+                            ascending=[False, False, True], na_position="last").head(limit)
+    fields = ["customer_id", "region", "propensity", "confidence"]
+    return {"product": product, "total": int(len(df)),
+            "ranking": "Estimated interest, then confidence; recommended customers without review flags",
+            "customers": [{k: _clean(row[k]) for k in fields} for _, row in ranked.iterrows()]}
+
+
 @app.get("/business/segments")
 def business_segments(product: str = Query(..., pattern="^GP0[1-4]$"),
                       by: str = Query("region", pattern="^(region|age_band|income_band)$"),
