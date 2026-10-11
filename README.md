@@ -93,6 +93,17 @@ node tests/browser-check.mjs
 node tests/redesign-check.mjs
 ```
 
+## Rebuild submission files (optional, Windows)
+
+With Segoe UI installed, run from the repository root:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install python-pptx reportlab Pillow PyMuPDF
+.\.venv\Scripts\python.exe scripts/build_submission.py
+```
+
+The command uses the saved snapshot in deliverables/assets/submission_data.json. If that file is absent, start the API before running it. Outputs are written to deliverables/.
+
 ## Startup troubleshooting
 
 - HTTP 500 with a Vite proxy connection error: start the API and wait for startup to finish.

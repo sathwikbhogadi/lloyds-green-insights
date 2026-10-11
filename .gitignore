@@ -36,3 +36,6 @@ Thumbs.db
 # Temporary test output and local server logs
 .test-tmp*/
 .runtime/
+
+# Local PDF layout checks
+deliverables/assets/*-review.png

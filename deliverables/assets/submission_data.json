@@ -1,0 +1,219 @@
+{
+  "snapshot_date": "2026-10-11",
+  "summary": {
+    "split": "all",
+    "data_cutoff": "2026-03-31",
+    "generated_at": "2026-10-11T01:35:36.502743",
+    "customers_analysed": 20000,
+    "opportunities_analysed": 80000,
+    "recommended_total": 5632,
+    "needs_human_review_total": 181,
+    "products": {
+      "GP01": {
+        "opportunity": "EV_FINANCE",
+        "headline_metric": "emissions_kg_co2e_per_year",
+        "status_counts": {
+          "NOT_RECOMMENDED": 16523,
+          "RECOMMENDED": 2580,
+          "RULED_OUT": 743,
+          "INSUFFICIENT_DATA": 154
+        },
+        "eligible": 19257,
+        "recommended": 2580,
+        "recommended_mean_propensity": 0.222,
+        "recommended_mean_confidence": 0.8055,
+        "needs_human_review": 181,
+        "expected_take_ups": 572.8,
+        "validation_precision": 0.23036649214659685,
+        "validation_recall": 0.4444444444444444,
+        "impact": {
+          "emissions_kg_co2e_per_year": {
+            "expected": 1227628.3,
+            "max_potential": 5098787.5,
+            "opportunities_with_estimate": 2435,
+            "opportunities_insufficient_data": 145,
+            "uncertainty_plus_minus_pct": 27.0
+          },
+          "energy_kwh_per_year": {
+            "expected": 2473911.8,
+            "max_potential": 10282270.0,
+            "opportunities_with_estimate": 2435,
+            "opportunities_insufficient_data": 145,
+            "meaning": "extra electricity needed to charge the EV (added demand, not a saving)"
+          }
+        }
+      },
+      "GP02": {
+        "opportunity": "GREEN_HOME",
+        "headline_metric": "emissions_kg_co2e_per_year",
+        "status_counts": {
+          "NOT_RECOMMENDED": 10506,
+          "RULED_OUT": 8192,
+          "RECOMMENDED": 1016,
+          "INSUFFICIENT_DATA": 286
+        },
+        "eligible": 11808,
+        "recommended": 1016,
+        "recommended_mean_propensity": 0.2435,
+        "recommended_mean_confidence": 0.7761,
+        "needs_human_review": 0,
+        "expected_take_ups": 247.4,
+        "validation_precision": 0.2315270935960591,
+        "validation_recall": 0.4351851851851852,
+        "impact": {
+          "emissions_kg_co2e_per_year": {
+            "expected": 128614.6,
+            "max_potential": 500394.4,
+            "opportunities_with_estimate": 978,
+            "opportunities_insufficient_data": 38,
+            "uncertainty_plus_minus_pct": 25.6
+          },
+          "energy_kwh_per_year": {
+            "expected": 720993.4,
+            "max_potential": 2805833.2,
+            "opportunities_with_estimate": 978,
+            "opportunities_insufficient_data": 38,
+            "meaning": "household energy saved by the upgrades"
+          }
+        }
+      },
+      "GP03": {
+        "opportunity": "SOLAR_FINANCE",
+        "headline_metric": "emissions_kg_co2e_per_year",
+        "status_counts": {
+          "NOT_RECOMMENDED": 10558,
+          "RULED_OUT": 8587,
+          "RECOMMENDED": 550,
+          "INSUFFICIENT_DATA": 305
+        },
+        "eligible": 11413,
+        "recommended": 550,
+        "recommended_mean_propensity": 0.4069,
+        "recommended_mean_confidence": 0.7413,
+        "needs_human_review": 0,
+        "expected_take_ups": 223.8,
+        "validation_precision": 0.5132743362831859,
+        "validation_recall": 0.6105263157894737,
+        "impact": {
+          "emissions_kg_co2e_per_year": {
+            "expected": 121413.2,
+            "max_potential": 297835.4,
+            "opportunities_with_estimate": 550,
+            "opportunities_insufficient_data": 0,
+            "uncertainty_plus_minus_pct": 33.7
+          },
+          "energy_kwh_per_year": {
+            "expected": 374103.6,
+            "max_potential": 906759.0,
+            "opportunities_with_estimate": 536,
+            "opportunities_insufficient_data": 14,
+            "meaning": "solar electricity generated and used in the home"
+          }
+        }
+      },
+      "GP04": {
+        "opportunity": "PAPERLESS",
+        "headline_metric": "paper_sheets_per_year",
+        "status_counts": {
+          "RULED_OUT": 11934,
+          "NOT_RECOMMENDED": 6542,
+          "RECOMMENDED": 1486,
+          "INSUFFICIENT_DATA": 38
+        },
+        "eligible": 8066,
+        "recommended": 1486,
+        "recommended_mean_propensity": 0.5972,
+        "recommended_mean_confidence": 0.8155,
+        "needs_human_review": 0,
+        "expected_take_ups": 887.4,
+        "validation_precision": 0.6363636363636364,
+        "validation_recall": 0.5444444444444444,
+        "impact": {
+          "emissions_kg_co2e_per_year": {
+            "expected": 334.0,
+            "max_potential": 556.8,
+            "opportunities_with_estimate": 1486,
+            "opportunities_insufficient_data": 0,
+            "uncertainty_plus_minus_pct": 34.6
+          },
+          "paper_sheets_per_year": {
+            "expected": 49824.2,
+            "max_potential": 83052.0,
+            "opportunities_with_estimate": 1486,
+            "opportunities_insufficient_data": 0
+          },
+          "digital_adoption_accounts": {
+            "expected": 887.4,
+            "max_potential": 1486.0,
+            "opportunities_with_estimate": 1486,
+            "opportunities_insufficient_data": 0,
+            "note": "accounts switching to digital statements; not a carbon reduction"
+          }
+        }
+      }
+    },
+    "impact_totals_per_year": {
+      "emissions_kg_co2e": {
+        "expected": 1477990.1,
+        "max_potential": 5897574.1,
+        "expected_low": 1072321.5,
+        "expected_high": 1883658.7
+      },
+      "paper_sheets": {
+        "expected": 49824.2,
+        "max_potential": 83052.0
+      },
+      "digital_adoption_accounts": {
+        "expected": 887.4,
+        "max_potential": 1486.0
+      },
+      "energy_kwh": "not summed across products: the meaning differs (see each product)"
+    },
+    "impact_label": "All impact figures are modelled estimates per year (GHG Protocol project-level avoided emissions; see reports/carbon/methodology.md), not measurements. 'expected' = propensity x impact, summed over RECOMMENDED opportunities (headline). 'max_potential' = impact if every RECOMMENDED customer adopted. Digital adoption is reported separately and is not a carbon reduction.",
+    "source": "artifacts/results.db (engine.recommender, P3)"
+  },
+  "optional": {
+    "split": "all",
+    "products": {
+      "GP05": {
+        "opportunity": "GREEN_INVESTMENTS",
+        "status_counts": {
+          "NOT_RECOMMENDED": 18492,
+          "RECOMMENDED": 1377,
+          "INSUFFICIENT_DATA": 131
+        },
+        "recommended": 1377,
+        "expected_take_ups": 370.2,
+        "impact": {
+          "emissions_kg_co2e_per_year": {
+            "expected": null,
+            "max_potential": null,
+            "customers_with_estimate": 0,
+            "customers_without_estimate": 1377
+          }
+        }
+      },
+      "GP06": {
+        "opportunity": "GREEN_LOANS",
+        "status_counts": {
+          "NOT_RECOMMENDED": 17165,
+          "RECOMMENDED": 1317,
+          "INSUFFICIENT_DATA": 1086,
+          "RULED_OUT": 432
+        },
+        "recommended": 1317,
+        "expected_take_ups": 452.7,
+        "impact": {
+          "emissions_kg_co2e_per_year": {
+            "expected": 133134.1,
+            "max_potential": 374496.5,
+            "customers_with_estimate": 1068,
+            "customers_without_estimate": 249
+          }
+        }
+      }
+    },
+    "impact_label": "All impact figures are modelled estimates per year (GHG Protocol project-level avoided emissions; see reports/carbon/methodology.md), not measurements. 'expected' = propensity x impact, summed over RECOMMENDED opportunities (headline). 'max_potential' = impact if every RECOMMENDED customer adopted. Digital adoption is reported separately and is not a carbon reduction.",
+    "note": "Optional products are reported separately from the required GP01-GP04 totals."
+  }
+}
