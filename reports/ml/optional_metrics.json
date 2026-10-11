@@ -13,7 +13,7 @@
     "calibration": "sigmoid",
     "calibration_cv_brier": {
       "isotonic": 0.05054835930648108,
-      "sigmoid": 0.0502366750669086
+      "sigmoid": 0.05023667506690859
     },
     "val": {
       "prevalence": {
@@ -44,7 +44,7 @@
         ],
         "precision_at_10pct": 0.3333333333333333,
         "lift_at_10pct": 5.0761421319796955,
-        "brier": 0.050276073754458875
+        "brier": 0.05027607375446007
       },
       "lgbm_uncalibrated": {
         "roc_auc": 0.8646817858313519,
@@ -107,7 +107,7 @@
       "flag_missing_pref": 0.0003,
       "flag_missing_demographics": 0.0001
     },
-    "seconds": 14.7
+    "seconds": 27.4
   },
   "GP06": {
     "product": "GP06",
@@ -217,6 +217,6 @@
       "flag_missing_pref": 0.0008,
       "flag_missing_demographics": 0.0
     },
-    "seconds": 13.7
+    "seconds": 28.3
   }
 }

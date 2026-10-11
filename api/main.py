@@ -180,8 +180,8 @@ def _recommendation(customer_id: str):
 
 def _model_versions() -> dict[str, str]:
     try:
-        s = pd.read_csv(C.ROOT / "artifacts" / "propensity_scores.csv", usecols=["product_id", "model_version"],
-                        nrows=8)
+        s = pd.read_csv(C.ROOT / "artifacts" / "propensity_scores.csv", usecols=["product_id", "model_version"])
+        s = s.drop_duplicates(subset=["product_id"])
         return dict(zip(s["product_id"], s["model_version"]))
     except Exception:
         return {}
