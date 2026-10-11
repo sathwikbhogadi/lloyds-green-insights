@@ -25,6 +25,9 @@ Endpoints
   GET  /customers/{customer_id}/responses       that customer's response history
   GET  /customers/{customer_id}/memory          recommendation before vs after memory, and what changed
   GET  /responses?limit=50                      latest responses across customers (firm follow-up list)
+  GET  /customers/{customer_id}/optional        optional products GP05 Green Investments / GP06 Green Loans
+                                                (same contract, built separately by python -m models.optional)
+  GET  /business/optional?split=                optional products: status counts, expected take-ups, impact
   Memory (optional extension) only reorders suggestions and withholds actions during a cool-down; it never
   changes status, propensity, confidence, reason codes or impact. ?memory=false shows the raw recommendation.
 
@@ -398,6 +401,51 @@ def _with_memory(rec, memory: bool):
 def get_recommendation(customer_id: str, memory: bool = True) -> dict[str, Any]:
     rec, _ = _with_memory(_recommendation(customer_id), memory)
     return rec.model_dump(mode="json")
+
+
+OPTIONAL_CSV = C.ROOT / "artifacts" / "optional_results.csv"
+
+
+def _optional() -> pd.DataFrame:
+    return _cached_file(OPTIONAL_CSV, pd.read_csv)
+
+
+@app.get("/customers/{customer_id}/optional")
+def get_optional(customer_id: str) -> dict[str, Any]:
+    """Optional products (GP05, GP06): OpportunityResult objects, same contract as the required products.
+    Kept apart from /recommendation so the required products' results never change."""
+    import json
+    rec = _recommendation(customer_id)                       # 404 for unknown customers
+    df = _optional()
+    rows = df[df["customer_id"] == rec.customer_id].sort_values("product_id")
+    return {"customer_id": rec.customer_id, "data_cutoff": rec.data_cutoff.isoformat(),
+            "opportunities": [json.loads(j) for j in rows["result_json"]],
+            "eligibility_note": rec.eligibility_note}
+
+
+@app.get("/business/optional")
+def business_optional(split: Optional[str] = Query(None, pattern="^(train|val|test)$")) -> dict[str, Any]:
+    """Headline numbers for the optional products. GP05 impact is never a number (fund holdings unknown)."""
+    df = _optional()
+    if split:
+        df = df[df["split"] == split]
+    out = {}
+    for pid, g in df.groupby("product_id"):
+        rec = g[g["status"] == "RECOMMENDED"]
+        ok = rec[rec["emissions_status"] == "OK"]
+        out[pid] = {
+            "opportunity": C.OPTIONAL_PRODUCTS.get(pid),
+            "status_counts": {k: int(v) for k, v in g["status"].value_counts().items()},
+            "recommended": int(len(rec)),
+            "expected_take_ups": _clean(round(float(rec["propensity"].sum()), 1)) if len(rec) else 0.0,
+            "impact": {"emissions_kg_co2e_per_year": {
+                "expected": _clean(round(float((ok["propensity"] * ok["emissions_kg_co2e"]).sum()), 1)),
+                "max_potential": _clean(round(float(ok["emissions_kg_co2e"].sum()), 1)),
+                "customers_with_estimate": int(len(ok)),
+                "customers_without_estimate": int(len(rec) - len(ok))}},
+        }
+    return {"split": split or "all", "products": out, "impact_label": IMPACT_LABEL,
+            "note": "Optional products are reported separately from the required GP01-GP04 totals."}
 
 
 class ResponseIn(BaseModel):

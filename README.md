@@ -67,6 +67,11 @@ python scripts/verify_scenarios.py
 ```
 Tests do not need a Gemini key. Some need the built artifacts from step 2.
 
+## Optional products (GP05 Green Investments, GP06 Green Loans)
+Built by `run_all.py` as a separate last step (`python -m models.optional`, about 1 minute); the four required
+products' results are unchanged. API: `GET /customers/{id}/optional`, `GET /business/optional`.
+Method and results: [reports/ml/optional_products.md](reports/ml/optional_products.md).
+
 ## Test-set predictions
 Produced once: `python -m models.predict --test-predictions` -> `predictions/test_predictions.csv`.
 

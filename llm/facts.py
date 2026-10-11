@@ -25,6 +25,8 @@ PRODUCT_NAMES = {
     Opportunity.GREEN_HOME: "Green Home Loan (home energy upgrades)",
     Opportunity.SOLAR_FINANCE: "Solar Finance (rooftop solar panels)",
     Opportunity.PAPERLESS: "Paperless Banking (digital statements)",
+    Opportunity.GREEN_INVESTMENTS: "Green Investments (sustainable funds)",
+    Opportunity.GREEN_LOANS: "Green Loans (borrowing for green purposes)",
 }
 
 
@@ -69,6 +71,8 @@ EMISSIONS_METHOD = {
     "GP03": "Estimated from your roof's expected solar generation displacing grid electricity, using UK government "
             "(DESNZ) emission factors and PVGIS solar yield data.",
     "GP04": "Estimated from the paper no longer printed, using a UK government (DESNZ) factor for paper.",
+    "GP06": "Estimated as if the loan funds home energy upgrades, from potential reductions in your gas and "
+            "electricity use, using UK government (DESNZ) emission factors.",
 }
 # Plain-English names for evidence features (never show raw column names to customers).
 FEATURE_LABELS = {
@@ -77,10 +81,14 @@ FEATURE_LABELS = {
     "spend_home_improvement_12m": "home improvement spending", "digital_txn_mean": "online and mobile banking use",
     "branch_visits_mean": "branch visits", "paper_statements_last_month": "paper statements last month",
     "months_observed": "months of transaction history",
+    "savings_investment_balance": "savings and investment balances", "shared_bike_trips_12m": "shared bike trips",
+    "has_investments": "investments held", "has_personal_loan": "personal loan held",
+    "has_credit_card": "credit card held", "sustainability_pref_ord": "sustainability preference",
 }
 SHORT_NAMES = {
     Opportunity.EV_FINANCE: "EV finance", Opportunity.GREEN_HOME: "a green home loan",
     Opportunity.SOLAR_FINANCE: "solar finance", Opportunity.PAPERLESS: "paperless banking",
+    Opportunity.GREEN_INVESTMENTS: "green investments", Opportunity.GREEN_LOANS: "a green loan",
 }
 
 

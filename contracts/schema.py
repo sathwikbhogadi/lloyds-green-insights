@@ -28,6 +28,8 @@ class Opportunity(str, Enum):
     GREEN_HOME = "GREEN_HOME"        # GP02
     SOLAR_FINANCE = "SOLAR_FINANCE"  # GP03
     PAPERLESS = "PAPERLESS"          # GP04
+    GREEN_INVESTMENTS = "GREEN_INVESTMENTS"  # GP05 (optional product)
+    GREEN_LOANS = "GREEN_LOANS"              # GP06 (optional product)
 
 
 PRODUCT_ID = {
@@ -35,6 +37,8 @@ PRODUCT_ID = {
     Opportunity.GREEN_HOME: "GP02",
     Opportunity.SOLAR_FINANCE: "GP03",
     Opportunity.PAPERLESS: "GP04",
+    Opportunity.GREEN_INVESTMENTS: "GP05",
+    Opportunity.GREEN_LOANS: "GP06",
 }
 
 

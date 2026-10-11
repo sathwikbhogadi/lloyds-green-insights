@@ -34,6 +34,12 @@ REQUIRED_PRODUCTS = {
     "GP04": "PAPERLESS",
 }
 
+# Optional products (built and reported separately; never change the required products' results)
+OPTIONAL_PRODUCTS = {
+    "GP05": "GREEN_INVESTMENTS",
+    "GP06": "GREEN_LOANS",
+}
+
 # ---------- Splits (customer-level) ----------
 SPLIT_FRACTIONS = {"train": 0.70, "val": 0.15, "test": 0.15}
 

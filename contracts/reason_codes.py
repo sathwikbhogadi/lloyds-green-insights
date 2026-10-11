@@ -28,6 +28,11 @@ REASON_CODES = {
     "PAPER_STATEMENTS":       "You still receive paper statements.",
     "HIGH_DIGITAL_ACTIVITY":  "You use online and mobile banking a lot.",
     "LOW_BRANCH_USE":         "You rarely visit a branch.",
+    # Green investments / green loans (GP05, GP06 - optional products)
+    "EXISTING_INVESTMENTS":   "You already hold investments with us.",
+    "HIGH_SAVINGS_BALANCE":   "Your savings and investment balances are higher than most customers'.",
+    "EXISTING_BORROWING":     "You already borrow with us (a personal loan or credit card).",
+    "GREEN_USE_CASE":         "You have been spending on home improvements or shared bikes, which a green loan can fund.",
     # Shared
     "SUSTAINABILITY_PREFERENCE": "You told us sustainability matters to you.",
 }
@@ -39,6 +44,7 @@ RULE_OUT_CODES = {
     "EXISTING_SOLAR":         "You already have solar panels.",
     "ALREADY_PAPERLESS":      "You already receive digital statements only.",
     "ALREADY_HOLDS_PRODUCT":  "You already have this product with us.",
+    "NO_ELIGIBLE_USE_CASE":   "We could not see a green purpose this loan could fund.",
 }
 
 # Problems with the data itself. These lower confidence and are shown to the

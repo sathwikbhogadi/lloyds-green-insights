@@ -117,6 +117,8 @@ def _template_headline(opp: OpportunityResult) -> str:
         "GREEN_HOME": "Home energy upgrades may help reduce your bills",
         "SOLAR_FINANCE": "Solar panels could be a good fit for your home",
         "PAPERLESS": "Going paperless is a simple step you could take",
+        "GREEN_INVESTMENTS": "Green investments could suit your savings goals",
+        "GREEN_LOANS": "A green loan could help fund your next green project",
     }
     return headlines.get(opp.opportunity.value, "A green option to consider")
 

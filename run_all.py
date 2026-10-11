@@ -36,6 +36,7 @@ def steps(quick: bool, skip_data: bool) -> list[tuple[str, list[str]]]:
         ("Recommendation thresholds", ["-m", "models.thresholds"]),
         ("Carbon sensitivity (+/-20% per input)", ["-m", "engine.sensitivity"]),
         ("Rules gate + carbon engine -> results.db", ["-m", "engine.recommender"]),
+        ("Optional products GP05/GP06 (separate outputs)", ["-m", "models.optional"]),
     ]
 
 

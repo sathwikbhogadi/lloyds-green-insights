@@ -153,6 +153,9 @@ class Generator:
         self.n = n
         self.rng = np.random.default_rng(seed)
         self.py = random.Random(seed)  # fast scalar randomness for text noise
+        # Separate stream for the OPTIONAL products (GP05/GP06): drawing from it never shifts self.rng,
+        # so every core file stays byte-identical whether or not the optional labels are generated.
+        self.opt_rng = np.random.default_rng([seed, 56])
         self.months = self._month_starts()
 
     # ---------- helpers ----------
@@ -634,6 +637,53 @@ class Generator:
         self.private_props = lab[["customer_id", "product_id", "_true_propensity", "_intercept"]]
         self.labels_df = lab.drop(columns=["_true_propensity", "_intercept"])
 
+    # ---------- 7b. optional products GP05 Green Investments / GP06 Green Loans ----------
+    def optional_labels(self):
+        """Take-up labels for the two optional products, from visible signals + hidden traits + noise.
+        Uses self.opt_rng only (see __init__). Same outcome window as the core products."""
+        rng, h, c, n = self.opt_rng, self.h, self.cust, self.n
+        eco, wealth, dig = h.eco_mindedness.values, h.wealth.values, h.digital_savviness.values
+        prod = self.prod[self.prod.status == "active"]
+        held = lambda name: c.customer_id.isin(prod.loc[prod["product"] == name, "customer_id"]).values  # noqa: E731
+        bal = prod[prod["product"].isin(["INVESTMENTS", "SAVINGS"])].groupby("customer_id")["balance"].sum()
+        balance = c.customer_id.map(bal).fillna(0).values
+        txn = self.txn.join(self.txn_labels.set_index("transaction_id"), on="transaction_id")
+        debit = txn[txn.debit_credit == "D"]
+        hi = c.customer_id.map(debit[debit.category == "Home Improvement"].groupby("customer_id")["amount"].sum()).fillna(0).values
+        bike = c.customer_id.map(debit[debit.merchant_description.str.upper().str.contains(r"LIME\*RIDE|SANTANDER CYCLES")]
+                                 .groupby("customer_id").size()).fillna(0).values
+        out = []
+
+        def emit(pid, applicable, reason, lin, target):
+            reason = np.asarray(reason, dtype=object)
+            noise = rng.normal(0, 0.6, n)
+            b = self._solve_intercept(lin[applicable], noise[applicable], target)
+            p = np.where(applicable, sigmoid(b + lin + noise), 0.0)
+            take = rng.random(n) < p
+            days = (C.OUTCOME_END - C.CUTOFF_DATE).days
+            tdate = [C.CUTOFF_DATE + timedelta(days=int(rng.integers(1, days + 1))) if t else None for t in take]
+            out.append(pd.DataFrame({
+                "customer_id": c.customer_id, "product_id": pid, "applicable": applicable,
+                "not_applicable_reason": np.where(applicable, None, reason),
+                "take_up": take.astype(int), "take_up_date": tdate, "_true_propensity": p, "_intercept": b}))
+
+        # GP05 Green Investments: open to every customer (no data rule-out); interest driven by existing
+        # investments / savings, eco-mindedness, wealth and digital savviness.
+        lin = (1.0 * held("INVESTMENTS") + 0.6 * zscore(np.log1p(balance)) + 1.0 * eco + 0.6 * wealth + 0.4 * dig)
+        emit("GP05", np.ones(n, bool), np.full(n, None), np.asarray(lin, float), 0.06)
+
+        # GP06 Green Loans (unsecured, for an eligible green purpose): needs an eligible use case visible in
+        # the data - home-improvement spending or shared e-bike/bike use. Existing borrowing raises interest.
+        eligible = (hi > 0) | (bike > 0)
+        rule = np.where(eligible, None, "NO_ELIGIBLE_USE_CASE")
+        lin = (0.7 * zscore(np.log1p(hi)) + 0.5 * (bike > 0) + 0.6 * held("PERSONAL_LOAN")
+               + 0.3 * held("CREDIT_CARD") + 0.8 * eco + 0.2 * wealth)
+        emit("GP06", np.asarray(eligible, bool), rule, np.asarray(lin, float), 0.05)
+
+        lab = pd.concat(out, ignore_index=True)
+        self.private_props_optional = lab[["customer_id", "product_id", "_true_propensity", "_intercept"]]
+        self.labels_optional = lab.drop(columns=["_true_propensity", "_intercept"])
+
     # ---------- 8. splits + scenario catalogue ----------
     def splits_and_scenarios(self):
         rng, c, h = self.rng, self.cust, self.h
@@ -693,6 +743,9 @@ class Generator:
         hidden = self.h.drop(columns=["town"])
         hidden.to_csv(priv / "hidden_traits.csv", index=False)
         self.private_props.to_csv(priv / "true_propensities.csv", index=False)
+        if hasattr(self, "labels_optional"):        # optional products: separate files, core files untouched
+            self.labels_optional.to_csv(out / "labels_takeup_optional.csv", index=False)
+            self.private_props_optional.to_csv(priv / "true_propensities_optional.csv", index=False)
         (priv / "README.txt").write_text(
             "HIDDEN GROUND TRUTH. Used only to audit label generation.\n"
             "NEVER load these files in feature engineering, training or inference.\n")
@@ -721,7 +774,8 @@ class Generator:
     def run(self, out: Path):
         steps = [("customers", self.customers), ("vehicles", self.vehicles), ("products", self.products),
                  ("energy", self.energy), ("digital", self.digital), ("transactions", self.transactions),
-                 ("labels", self.labels), ("splits + scenarios", self.splits_and_scenarios)]
+                 ("labels", self.labels), ("splits + scenarios", self.splits_and_scenarios),
+                 ("optional labels", self.optional_labels)]
         for name, fn in steps:
             t = time.time()
             fn()

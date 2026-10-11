@@ -1,0 +1,222 @@
+{
+  "GP05": {
+    "product": "GP05",
+    "opportunity": "GREEN_INVESTMENTS",
+    "n_applicable": 20000,
+    "n_not_applicable": 0,
+    "n_train": 14000,
+    "n_train_positives": 855,
+    "train_take_up": 0.06107142857142857,
+    "n_val": 3000,
+    "n_val_positives": 197,
+    "n_estimators": 129,
+    "calibration": "sigmoid",
+    "calibration_cv_brier": {
+      "isotonic": 0.05054835930648108,
+      "sigmoid": 0.0502366750669086
+    },
+    "val": {
+      "prevalence": {
+        "roc_auc": 0.5,
+        "roc_auc_ci": [
+          0.5,
+          0.5
+        ],
+        "pr_auc": 0.06566666666666666,
+        "pr_auc_ci": [
+          0.05733333333333333,
+          0.07433333333333333
+        ],
+        "precision_at_10pct": 0.05333333333333334,
+        "lift_at_10pct": 0.8121827411167514,
+        "brier": 0.06137567176870749
+      },
+      "logreg": {
+        "roc_auc": 0.864762373888745,
+        "roc_auc_ci": [
+          0.8393567225392295,
+          0.888320445802514
+        ],
+        "pr_auc": 0.3629663186005439,
+        "pr_auc_ci": [
+          0.30132090146455254,
+          0.4404487611556883
+        ],
+        "precision_at_10pct": 0.3333333333333333,
+        "lift_at_10pct": 5.0761421319796955,
+        "brier": 0.050276073754458875
+      },
+      "lgbm_uncalibrated": {
+        "roc_auc": 0.8646817858313519,
+        "roc_auc_ci": [
+          0.8394814582306173,
+          0.8880453019102896
+        ],
+        "pr_auc": 0.37240612140601526,
+        "pr_auc_ci": [
+          0.3082927934370194,
+          0.4485123184378135
+        ],
+        "precision_at_10pct": 0.31666666666666665,
+        "lift_at_10pct": 4.822335025380711,
+        "brier": 0.05051597682670693
+      },
+      "lgbm": {
+        "roc_auc": 0.8646817858313519,
+        "roc_auc_ci": [
+          0.8394814582306173,
+          0.8880453019102896
+        ],
+        "pr_auc": 0.37240612140601526,
+        "pr_auc_ci": [
+          0.3082927934370194,
+          0.4485123184378135
+        ],
+        "precision_at_10pct": 0.31666666666666665,
+        "lift_at_10pct": 4.822335025380711,
+        "brier": 0.050523622838141026
+      },
+      "lgbm_minus_logreg_auc_ci": [
+        -0.008478032021378529,
+        0.00879029265249987
+      ],
+      "base_rate": 0.06566666666666666,
+      "n": 3000,
+      "positives": 197
+    },
+    "threshold": {
+      "threshold": 0.16538773762082454,
+      "val_f1": 0.3928571428571428,
+      "val_precision": 0.30303030303030304,
+      "val_recall": 0.5583756345177665,
+      "val_share_recommended": 0.121,
+      "n_val_applicable": 3000,
+      "n_val_take_ups": 197
+    },
+    "gain_importance": {
+      "has_investments": 0.2561,
+      "income_band_ord": 0.1749,
+      "savings_investment_balance": 0.1612,
+      "digital_txn_mean": 0.1592,
+      "sustainability_pref_ord": 0.1314,
+      "age": 0.0573,
+      "region": 0.0281,
+      "n_products": 0.0245,
+      "digital_usage_ord": 0.0048,
+      "flag_thin_history": 0.002,
+      "flag_missing_pref": 0.0003,
+      "flag_missing_demographics": 0.0001
+    },
+    "seconds": 14.7
+  },
+  "GP06": {
+    "product": "GP06",
+    "opportunity": "GREEN_LOANS",
+    "n_applicable": 19568,
+    "n_not_applicable": 432,
+    "n_train": 13703,
+    "n_train_positives": 729,
+    "train_take_up": 0.05320002919068817,
+    "n_val": 2937,
+    "n_val_positives": 157,
+    "n_estimators": 120,
+    "calibration": "sigmoid",
+    "calibration_cv_brier": {
+      "isotonic": 0.04789359927911791,
+      "sigmoid": 0.047750038519729844
+    },
+    "val": {
+      "prevalence": {
+        "roc_auc": 0.5,
+        "roc_auc_ci": [
+          0.5,
+          0.5
+        ],
+        "pr_auc": 0.05345590738849166,
+        "pr_auc_ci": [
+          0.045284303711270006,
+          0.06162751106571331
+        ],
+        "precision_at_10pct": 0.034013605442176874,
+        "lift_at_10pct": 0.6362927336539712,
+        "brier": 0.05059843882741677
+      },
+      "logreg": {
+        "roc_auc": 0.750004582321404,
+        "roc_auc_ci": [
+          0.7093796544772379,
+          0.7890196155701447
+        ],
+        "pr_auc": 0.19183781920272397,
+        "pr_auc_ci": [
+          0.1438225510972117,
+          0.2587248323519443
+        ],
+        "precision_at_10pct": 0.20748299319727892,
+        "lift_at_10pct": 3.881385675289224,
+        "brier": 0.04729850697051519
+      },
+      "lgbm_uncalibrated": {
+        "roc_auc": 0.7519933098107502,
+        "roc_auc_ci": [
+          0.7131334074995345,
+          0.790501778498282
+        ],
+        "pr_auc": 0.18809345335848515,
+        "pr_auc_ci": [
+          0.14223954875725037,
+          0.25554352657582574
+        ],
+        "precision_at_10pct": 0.19387755102040816,
+        "lift_at_10pct": 3.6268685818276354,
+        "brier": 0.04725196520756573
+      },
+      "lgbm": {
+        "roc_auc": 0.7519933098107502,
+        "roc_auc_ci": [
+          0.7131334074995345,
+          0.790501778498282
+        ],
+        "pr_auc": 0.18809345335848515,
+        "pr_auc_ci": [
+          0.14223954875725037,
+          0.25554352657582574
+        ],
+        "precision_at_10pct": 0.19387755102040816,
+        "lift_at_10pct": 3.6268685818276354,
+        "brier": 0.047267142981083456
+      },
+      "lgbm_minus_logreg_auc_ci": [
+        -0.023825712710118314,
+        0.025768227010335924
+      ],
+      "base_rate": 0.05345590738849166,
+      "n": 2937,
+      "positives": 157
+    },
+    "threshold": {
+      "threshold": 0.12788575764743765,
+      "val_f1": 0.26046511627906976,
+      "val_precision": 0.20512820512820512,
+      "val_recall": 0.35668789808917195,
+      "val_share_recommended": 0.09295199182839632,
+      "n_val_applicable": 2937,
+      "n_val_take_ups": 157
+    },
+    "gain_importance": {
+      "spend_home_improvement_12m": 0.5311,
+      "age": 0.1068,
+      "sustainability_pref_ord": 0.1052,
+      "shared_bike_trips_12m": 0.0762,
+      "income_band_ord": 0.0689,
+      "region": 0.0491,
+      "home_owner": 0.0255,
+      "has_credit_card": 0.0208,
+      "has_personal_loan": 0.0139,
+      "flag_thin_history": 0.0016,
+      "flag_missing_pref": 0.0008,
+      "flag_missing_demographics": 0.0
+    },
+    "seconds": 13.7
+  }
+}
