@@ -1,6 +1,6 @@
 # Green Insights: overview
 
-Product and architecture overview (moved from the README, which now holds setup and run instructions only).
+Product architecture, data details and modelling assumptions. For installation and local URLs, see the [README](../README.md).
 
 ![Customer experience](customer-preview.png)
 
@@ -56,7 +56,7 @@ flowchart LR
 ```
 
 - **Suggestions:** calibrated propensity estimates are combined with product rules, data quality and review flags.
-- **Shortlists:** recommended customers without human-review flags are ranked by estimated interest, then confidence. Confidence is a heuristic; neither value is credit approval.
+- **Shortlists:** the business contact list ranks recommended customers without human-review flags by estimated interest or expected CO₂e. Confidence is a heuristic that describes the available evidence. Credit approval is a separate process.
 - **Impact:** documented factors and assumptions produce annual estimates. Expected impact weights potential impact by propensity; maximum potential assumes adoption.
 - **Units matter:** emissions, electricity, paper and digital adoption are separate. EV charging is added electricity demand; solar generation is not labelled energy saved.
 
